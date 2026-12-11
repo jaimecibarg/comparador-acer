@@ -1,6 +1,6 @@
 import streamlit as st
 from google import genai
-from google.genai import types
+from PIL import Image
 
 st.set_page_config(page_title="Asistente Ventas Retail Chile", page_icon="💻", layout="centered")
 
@@ -8,33 +8,46 @@ API_KEY = st.secrets["GEMINI_API_KEY"]
 client = genai.Client(api_key=API_KEY)
 
 st.title("💻 Asistente Neutro de Ventas Retail")
-st.write("Consulta fichas técnicas por modelo o código SKU y compara equipos con criterio objetivo.")
+st.write("Sube una foto del listado de stock de tienda o ingresa el modelo para consultar.")
+
+# ==============================================================================
+# BLOQUE NUEVO: SUBIR FOTO O CAPTURA DEL STOCK DE TIENDA
+# ==============================================================================
+with st.expander("📸 Paso Opcional: Subir foto del listado de stock / códigos SKU", expanded=True):
+    archivo_foto = st.file_uploader(
+        "Toma una foto a la hoja de stock o sube una captura de pantalla:",
+        type=["jpg", "jpeg", "png", "webp"]
+    )
+    imagen_stock = None
+    if archivo_foto is not None:
+        imagen_stock = Image.open(archivo_foto)
+        st.image(imagen_stock, caption="Listado de stock cargado en memoria", use_container_width=True)
 
 tab_ficha, tab_comparador = st.tabs(["📋 Ficha Técnica (Modelo o SKU)", "⚔️ Comparador Neutro"])
 
 # ==============================================================================
-# PESTAÑA 1: FICHA TÉCNICA COMPLETA (POR MODELO O CÓDIGO SKU DE TIENDA)
+# PESTAÑA 1: FICHA TÉCNICA COMPLETA
 # ==============================================================================
 with tab_ficha:
     st.subheader("🔍 Buscar Equipo por Modelo o Código (SKU)")
-    st.caption("Ejemplo: 2000408299608 o Acer Nitro V 15 ANV15-51")
-    
-    consulta_equipo = st.text_input("Ingresa código de producto Ripley o modelo exacto:")
+    consulta_equipo = st.text_input("Escribe el código SKU de la foto o el modelo exacto:")
     precio_tienda = st.number_input("Precio en sala ($ CLP - Opcional):", min_value=0, step=10000, value=0)
 
     if st.button("📋 Buscar Ficha Completa", type="primary", use_container_width=True):
         if not consulta_equipo:
             st.warning("Ingresa un código SKU o nombre de modelo.")
         else:
-            with st.spinner("Consultando especificaciones en web y catálogos..."):
+            with st.spinner("Leyendo código y generando ficha técnica..."):
                 prompt_ficha = f"""
                 Eres un especialista técnico neutro de retail tecnológico en Chile (Ripley).
-                Busca información real en la web (incluyendo catálogos de Ripley Chile y fichas oficiales del fabricante) sobre este producto: "{consulta_equipo}".
+                El vendedor consulta por: "{consulta_equipo}".
                 {f"Precio referencia en tienda: ${precio_tienda:,} CLP." if precio_tienda > 0 else ""}
 
-                Si el usuario ingresó un código numérico (SKU como 2000408299608), primero identifica exactamente qué marca, modelo y configuración corresponde a ese código en Chile.
+                INSTRUCCIÓN CRÍTICA DE IDENTIFICACIÓN:
+                - Si se adjuntó una imagen de stock/inventario, busca el código "{consulta_equipo}" DENTRO DE LA IMAGEN y lee exactamente qué marca, modelo y características aparecen en esa fila.
+                - Si no hay imagen o el código no aparece en ella, NO inventes ni adivines un modelo si solo es un número; pide al vendedor que escriba el modelo o suba la foto del stock. Si escribió el nombre del modelo, usa sus especificaciones reales y verificadas.
 
-                Luego entrega la ficha técnica completa y ordenada usando EXACTAMENTE estas secciones con viñetas claras:
+                Entrega la ficha técnica ordenada con estas secciones:
                 ### 💻 Identificación del Equipo
                 - **Marca y Modelo exacto:**
                 - **Año del modelo / Lanzamiento:**
@@ -42,7 +55,7 @@ with tab_ficha:
 
                 ### 🧠 Procesador y Gráficos
                 - **Procesador (CPU):** (Modelo, generación, año de lanzamiento, núcleos y velocidad máxima GHz)
-                - **Tarjeta Gráfica (GPU):** (Integrada o dedicada RTX/Radeon, VRAM y TGP en Watts si aplica)
+                - **Tarjeta Gráfica (GPU):** (Integrada o dedicada RTX/Radeon, VRAM y TGP en Watts)
 
                 ### 🛠️ Memoria RAM y Almacenamiento (Upgrade)
                 - **RAM instalada:** (Cantidad y tipo DDR4 / DDR5 / LPDDR5)
@@ -53,7 +66,7 @@ with tab_ficha:
 
                 ### 🖥️ Pantalla y Diseño
                 - **Tipo y Resolución:** (Tamaño, FHD/WUXGA, panel IPS/TN/OLED)
-                - **Tasa de refresco:** (60Hz, 120Hz, 144Hz o 165Hz - verifica el dato exacto del modelo)
+                - **Tasa de refresco:** (60Hz, 120Hz, 144Hz o 165Hz)
                 - **Brillo y Color:** (Nits aproximados y cobertura sRGB)
                 - **Ángulo de apertura (bisagra):** (Ej. 135°, 140°, 180°)
 
@@ -63,12 +76,16 @@ with tab_ficha:
                 - **Cargador / Carga máxima:** (Potencia en Watts del cargador incluido)
 
                 ### 🗣️ Resumen Neutro para el Vendedor
-                - Explica en 3 líneas para qué perfil de cliente es ideal este equipo y cuál es su punto más fuerte.
+                - Explica en 3 líneas para qué perfil de cliente es ideal este equipo.
                 """
+                contenido_ficha = [prompt_ficha]
+                if imagen_stock is not None:
+                    contenido_ficha.append(imagen_stock)
+
                 try:
                     respuesta = client.models.generate_content(
                         model="gemini-3.5-flash-lite",
-                        contents=prompt_ficha,
+                        contents=contenido_ficha,
                     )
                     st.divider()
                     st.markdown(respuesta.text)
@@ -76,11 +93,11 @@ with tab_ficha:
                     st.error(f"Error al consultar el equipo: {e}")
 
 # ==============================================================================
-# PESTAÑA 2: COMPARADOR NEUTRO ENTRE DOS EQUIPOS (MODELO O SKU)
+# PESTAÑA 2: COMPARADOR NEUTRO ENTRE DOS EQUIPOS (MODELO O SKU DE LA FOTO)
 # ==============================================================================
 with tab_comparador:
     st.subheader("⚔️ Comparador Objetivo de Notebooks")
-    st.write("Compara dos modelos o códigos SKU de tienda y descubre cuál conviene más según el cliente.")
+    st.write("Ingresa dos modelos o dos códigos SKU que aparezcan en la foto de stock.")
 
     col1, col2 = st.columns(2)
 
@@ -110,7 +127,7 @@ with tab_comparador:
         if not equipo_a or not equipo_b:
             st.warning("Por favor ingresa ambos equipos o códigos SKU para comparar.")
         else:
-            with st.spinner("Analizando hardware, precios y perfil del cliente..."):
+            with st.spinner("Leyendo códigos, hardware y precios..."):
                 prompt_comp = f"""
                 Eres un asesor experto y 100% neutro de retail tecnológico en Chile (Ripley).
                 Un vendedor necesita comparar dos equipos para recomendar honestamente la mejor opción a un cliente cuyo perfil es: {perfil_cliente}.
@@ -118,7 +135,9 @@ with tab_comparador:
                 - Opción A: {equipo_a} (Precio: ${precio_a:,} CLP)
                 - Opción B: {equipo_b} (Precio: ${precio_b:,} CLP)
 
-                Si alguno de los datos es un código SKU de Ripley Chile (ej. 2000408299608), identifícalo primero con su modelo y hardware real.
+                INSTRUCCIÓN CRÍTICA DE IDENTIFICACIÓN:
+                - Si se adjuntó una imagen de stock/inventario, busca los códigos de Opción A y Opción B DENTRO DE LA IMAGEN y lee exactamente qué marca, modelo y hardware corresponden a cada fila.
+                - Si no hay imagen y alguno es solo un código numérico que no conoces con certeza, NO inventes un modelo; pide al vendedor que suba la foto del stock o escriba el nombre del equipo.
 
                 Responde de forma clara, estructurada y objetiva usando estas secciones:
                 ### 🏆 Veredicto: ¿Cuál conviene más para {perfil_cliente}?
@@ -137,13 +156,18 @@ with tab_comparador:
                 (Redacta un mensaje breve, cordial y neutro con los puntos clave de ambos equipos para enviárselo al cliente).
                 """
 
+                contenido_comp = [prompt_comp]
+                if imagen_stock is not None:
+                    contenido_comp.append(imagen_stock)
+
                 try:
                     resp_comp = client.models.generate_content(
                         model="gemini-3.5-flash-lite",
-                        contents=prompt_comp,
+                        contents=contenido_comp,
                     )
                     st.divider()
                     st.markdown(resp_comp.text)
                 except Exception as e:
                     st.error(f"Ocurrió un error al comparar: {e}")
+
 
