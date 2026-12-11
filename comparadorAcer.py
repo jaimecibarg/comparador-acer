@@ -1,173 +1,149 @@
 import streamlit as st
 from google import genai
-from pydantic import BaseModel
+from google.genai import types
 
-# Configuración visual de la página
-st.set_page_config(page_title="Comparador Acer Pro", page_icon="💻", layout="centered")
+st.set_page_config(page_title="Asistente Ventas Retail Chile", page_icon="💻", layout="centered")
 
-# Leemos la clave de forma segura desde la configuración oculta de la nube
 API_KEY = st.secrets["GEMINI_API_KEY"]
 client = genai.Client(api_key=API_KEY)
 
+st.title("💻 Asistente Neutro de Ventas Retail")
+st.write("Consulta fichas técnicas por modelo o código SKU y compara equipos con criterio objetivo.")
+
+tab_ficha, tab_comparador = st.tabs(["📋 Ficha Técnica (Modelo o SKU)", "⚔️ Comparador Neutro"])
 
 # ==============================================================================
-# 1. MOLDE DE RESPUESTA CON BATERÍA Y EXPANSIÓN
+# PESTAÑA 1: FICHA TÉCNICA COMPLETA (POR MODELO O CÓDIGO SKU DE TIENDA)
 # ==============================================================================
-class ComparacionVenta(BaseModel):
-    resumen_procesadores: str
-    analisis_precio_calidad: str
-    detalles_tecnicos_gamer: str
-    bateria_y_autonomia: str         # Nuevo: Capacidad (Wh), material y horas reales
-    capacidad_expansion: str         # Nuevo: Máximo de RAM y slots SSD M.2 adicionales
-    ventajas_acer: list[str]
-    cuando_elegir_competencia: str
-    frase_cierre_cliente: str
+with tab_ficha:
+    st.subheader("🔍 Buscar Equipo por Modelo o Código (SKU)")
+    st.caption("Ejemplo: 2000408299608 o Acer Nitro V 15 ANV15-51")
+    
+    consulta_equipo = st.text_input("Ingresa código de producto Ripley o modelo exacto:")
+    precio_tienda = st.number_input("Precio en sala ($ CLP - Opcional):", min_value=0, step=10000, value=0)
 
-# ==============================================================================
-# 2. INTERFAZ VISUAL CON PRECIOS EN CLP
-# ==============================================================================
-st.title("💻 Asistente de Ventas: Acer vs. Competencia")
-st.write("Compara modelos, precios y rendimiento real al instante.")
+    if st.button("📋 Buscar Ficha Completa", type="primary", use_container_width=True):
+        if not consulta_equipo:
+            st.warning("Ingresa un código SKU o nombre de modelo.")
+        else:
+            with st.spinner("Consultando especificaciones en web y catálogos..."):
+                prompt_ficha = f"""
+                Eres un especialista técnico neutro de retail tecnológico en Chile (Ripley).
+                Busca información real en la web (incluyendo catálogos de Ripley Chile y fichas oficiales del fabricante) sobre este producto: "{consulta_equipo}".
+                {f"Precio referencia en tienda: ${precio_tienda:,} CLP." if precio_tienda > 0 else ""}
 
-col1, col2 = st.columns(2)
+                Si el usuario ingresó un código numérico (SKU como 2000408299608), primero identifica exactamente qué marca, modelo y configuración corresponde a ese código en Chile.
 
-with col1:
-    st.subheader("🟢 Equipo Acer")
-    modelo_acer = st.text_area(
-        "Modelo o características Acer:",
-        placeholder="Ej: Acer Nitro V 15, Core i5-13420H, RTX 4050, 16GB RAM, 512GB SSD, 165Hz",
-        height=110
-    )
-    precio_acer = st.number_input("Precio Acer ($ CLP):", min_value=0, step=10000, value=799990)
+                Luego entrega la ficha técnica completa y ordenada usando EXACTAMENTE estas secciones con viñetas claras:
+                ### 💻 Identificación del Equipo
+                - **Marca y Modelo exacto:**
+                - **Año del modelo / Lanzamiento:**
+                - **Peso aproximado:**
 
-with col2:
-    st.subheader("⚪ Competencia")
-    modelo_rival = st.text_area(
-        "Modelo o características rival:",
-        placeholder="Ej: HP Victus 15, Ryzen 5 7535HS, RTX 3050, 8GB RAM, 512GB SSD, 144Hz",
-        height=110
-    )
-    precio_rival = st.number_input("Precio Rival ($ CLP):", min_value=0, step=10000, value=749990)
+                ### 🧠 Procesador y Gráficos
+                - **Procesador (CPU):** (Modelo, generación, año de lanzamiento, núcleos y velocidad máxima GHz)
+                - **Tarjeta Gráfica (GPU):** (Integrada o dedicada RTX/Radeon, VRAM y TGP en Watts si aplica)
 
-perfil_cliente = st.selectbox(
-    "¿Para qué lo va a usar el cliente?",
-    ("Uso diario / Oficina / Estudios", "Gaming / Diseño / Edición", "Portabilidad y Batería")
-)
+                ### 🛠️ Memoria RAM y Almacenamiento (Upgrade)
+                - **RAM instalada:** (Cantidad y tipo DDR4 / DDR5 / LPDDR5)
+                - **¿RAM soldada o ranuras?:** (Aclarar si viene soldada o tiene slots SO-DIMM)
+                - **Capacidad máxima de RAM:** (Hasta cuánto se puede ampliar)
+                - **Almacenamiento SSD:** (Capacidad y tipo NVMe)
+                - **Ranuras adicionales:** (¿Permite agregar un segundo disco SSD M.2?)
 
-# ==============================================================================
-# 3. LÓGICA DE ANÁLISIS CON INTELIGENCIA ARTIFICIAL
-# ==============================================================================
-if st.button("⚡ Comparar Ahora", type="primary", use_container_width=True):
-    if not modelo_acer or not modelo_rival:
-        st.warning("Por favor ingresa los datos de ambos equipos para comparar.")
-    elif API_KEY == "PEGA_AQUI_TU_CLAVE_DE_GOOGLE_AI_STUDIO":
-        st.error("⚠️ Falta configurar tu API Key de Google Gemini en el código.")
-    else:
-        with st.spinner("Analizando hardware, batería y capacidad de expansión..."):
-            
-            enfoque_extra = ""
-            if perfil_cliente == "Gaming / Diseño / Edición":
-                enfoque_extra = """
-                ATENCIÓN - CLIENTE GAMER/EXIGENTE: Indaga y compara específicamente:
-                1. Tarjeta gráfica dedicada (VRAM y TGP/watts estimados según el chasis).
-                2. Pantalla (tasa de refresco en Hz, tiempo de respuesta y cobertura de color sRGB). 
-                   IMPORTANTE: Los modelos gamer actuales de Acer en retail chileno (como Nitro V / Predator) cuentan con pantallas de 165 Hz si no se indica otra cifra en el texto; NO asumas 144 Hz para Acer y destaca los 165 Hz como ventaja frente a paneles de 120 Hz o 144 Hz de la competencia.
-                3. Sistema de refrigeración (cantidad de ventiladores/salidas de aire).
+                ### 🖥️ Pantalla y Diseño
+                - **Tipo y Resolución:** (Tamaño, FHD/WUXGA, panel IPS/TN/OLED)
+                - **Tasa de refresco:** (60Hz, 120Hz, 144Hz o 165Hz - verifica el dato exacto del modelo)
+                - **Brillo y Color:** (Nits aproximados y cobertura sRGB)
+                - **Ángulo de apertura (bisagra):** (Ej. 135°, 140°, 180°)
+
+                ### 🔋 Batería y Carga
+                - **Capacidad:** (En Wh y equivalente aproximado en mAh, composición Ion-Litio/Polímero)
+                - **Duración real estimada:** (Horas en uso oficina/estudio vs uso exigente)
+                - **Cargador / Carga máxima:** (Potencia en Watts del cargador incluido)
+
+                ### 🗣️ Resumen Neutro para el Vendedor
+                - Explica en 3 líneas para qué perfil de cliente es ideal este equipo y cuál es su punto más fuerte.
                 """
-            else:
-                enfoque_extra = "Enfócate en fluidez multitarea, calidad de pantalla (IPS vs TN) y comodidad de uso diario."
+                try:
+                    respuesta = client.models.generate_content(
+                        model="gemini-3.5-flash-lite",
+                        contents=prompt_ficha,
+                    )
+                    st.divider()
+                    st.markdown(respuesta.text)
+                except Exception as e:
+                    st.error(f"Error al consultar el equipo: {e}")
 
-            prompt = f"""
-            Eres un especialista senior de productos Acer en retail chileno.
-            Un vendedor necesita comparar estos dos notebooks para un cliente interesado en: {perfil_cliente}.
-            
-            Equipo Acer: {modelo_acer} (Precio: ${precio_acer:,} CLP)
-            Equipo Competencia: {modelo_rival} (Precio: ${precio_rival:,} CLP)
-            
-            {enfoque_extra}
-            
-            PREGUNTAS CLAVE DE CLIENTES TÉCNICOS (Responde para ambos equipos comparándolos):
-            - Batería: Indica composición (Ion-Litio / Polímero de Litio), capacidad aproximada en Wh (ej. 50Wh, 57Wh, 76Wh) y duración real estimada en horas (uso mixto/oficina vs uso exigente/gaming).
-            - Expansión (Upgrade): Indica cuánta memoria RAM máxima soporta el equipo (ej. hasta 32GB o 64GB DDR4/DDR5, aclarando si tiene 2 slots SO-DIMM o RAM soldada) y si permite agregar un segundo disco duro/SSD (ej. slot M.2 PCIe NVMe adicional libre).
-            
-            REGLA DE PRECISIÓN: Respeta estrictamente las especificaciones escritas por el vendedor. Si un dato técnico del equipo Acer no se menciona explícitamente, usa el estándar actual del mercado chileno (como pantallas de 165 Hz en la línea gamer Acer y doble slot M.2 en líneas Nitro V / Aspire). No inventes especificaciones inferiores.
-            
-            Sé directo, usa lenguaje técnico pero fácil de explicar a un cliente en tienda y dale argumentos honestos para recomendar el equipo Acer.
-            """
-            
-            try:
-                respuesta = client.models.generate_content(
-                    model="gemini-3.5-flash-lite",
-                    contents=prompt,
-                    config={
-                        "response_mime_type": "application/json",
-                        "response_schema": ComparacionVenta,
-                    },
-                )
-                
-                resultado = respuesta.parsed
+# ==============================================================================
+# PESTAÑA 2: COMPARADOR NEUTRO ENTRE DOS EQUIPOS (MODELO O SKU)
+# ==============================================================================
+with tab_comparador:
+    st.subheader("⚔️ Comparador Objetivo de Notebooks")
+    st.write("Compara dos modelos o códigos SKU de tienda y descubre cuál conviene más según el cliente.")
 
-                # ==============================================================
-                # 4. MOSTRAR RESULTADOS EN PANTALLA
-                # ==============================================================
-                st.divider()
-                
-                st.subheader("⚙️ Duelo de Procesadores y Rendimiento")
-                st.info(resultado.resumen_procesadores)
-                
-                titulo_tecnico = "🎮 Ficha Técnica Gamer (GPU, Hz y Térmicas)" if perfil_cliente == "Gaming / Diseño / Edición" else "🔧 Detalles Técnicos y Pantalla"
-                st.subheader(titulo_tecnico)
-                st.write(resultado.detalles_tecnicos_gamer)
+    col1, col2 = st.columns(2)
 
-                # NUEVO: Dos columnas para Batería y Expansión
-                st.divider()
-                col_bat, col_exp = st.columns(2)
-                
-                with col_bat:
-                    st.subheader("🔋 Batería y Autonomía")
-                    st.write(resultado.bateria_y_autonomia)
-                    
-                with col_exp:
-                    st.subheader("🛠️ Ampliación (RAM y SSD)")
-                    st.write(resultado.capacidad_expansion)
+    with col1:
+        st.markdown("**🔵 Opción A**")
+        equipo_a = st.text_area(
+            "Modelo o SKU Opción A:",
+            placeholder="Ej: 2000408299608 o HP Victus 15 i5-13420H RTX 3050",
+            height=100
+        )
+        precio_a = st.number_input("Precio Opción A ($ CLP):", min_value=0, step=10000, value=749990)
 
-                st.divider()
-                st.subheader("💰 Análisis Precio - Calidad")
-                st.write(resultado.analisis_precio_calidad)
-                
-                st.subheader("✅ 3 Argumentos Clave a favor de Acer")
-                for ventaja in resultado.ventajas_acer:
-                    st.success(f"• {ventaja}")
-                    
-                st.subheader("🗣️ Frase lista para decirle al cliente")
-                st.warning(f'"{resultado.frase_cierre_cliente}"')
-                
-                with st.expander("Ver punto fuerte del rival (para estar preparado)"):
-                    st.write(resultado.cuando_elegir_competencia)
+    with col2:
+        st.markdown("**🟣 Opción B**")
+        equipo_b = st.text_area(
+            "Modelo o SKU Opción B:",
+            placeholder="Ej: Acer Nitro V 15 i5-13420H RTX 4050 16GB 165Hz",
+            height=100
+        )
+        precio_b = st.number_input("Precio Opción B ($ CLP):", min_value=0, step=10000, value=799990)
 
-                # Bloque listo para copiar y pegar en WhatsApp
-                st.divider()
-                st.subheader("📲 Resumen listo para enviar por WhatsApp")
-                st.caption("Toca el ícono de copiar en la esquina superior derecha del recuadro:")
-                
-                lista_ventajas_texto = "\n".join([f"✅ {v}" for v in resultado.ventajas_acer])
-                
-                mensaje_whatsapp = f"""*COMPARATIVA DE NOTEBOOKS* 💻
+    perfil_cliente = st.selectbox(
+        "¿Qué perfil tiene el cliente?",
+        ("Estudiantes / Uso diario / Oficina", "Gaming / Competitivo", "Diseño Gráfico / Arquitectura / Edición", "Portabilidad / Viajes / Batería")
+    )
+    if st.button("⚖️ Comparar con Criterio Neutro", type="primary", use_container_width=True):
+        if not equipo_a or not equipo_b:
+            st.warning("Por favor ingresa ambos equipos o códigos SKU para comparar.")
+        else:
+            with st.spinner("Analizando hardware, precios y perfil del cliente..."):
+                prompt_comp = f"""
+                Eres un asesor experto y 100% neutro de retail tecnológico en Chile (Ripley).
+                Un vendedor necesita comparar dos equipos para recomendar honestamente la mejor opción a un cliente cuyo perfil es: {perfil_cliente}.
 
-🟢 *Opción Acer* (${precio_acer:,})
-_{modelo_acer}_
+                - Opción A: {equipo_a} (Precio: ${precio_a:,} CLP)
+                - Opción B: {equipo_b} (Precio: ${precio_b:,} CLP)
 
-⚪ *Alternativa* (${precio_rival:,})
-_{modelo_rival}_
+                Si alguno de los datos es un código SKU de Ripley Chile (ej. 2000408299608), identifícalo primero con su modelo y hardware real.
 
-*¿Por qué te conviene el Acer?*
-{lista_ventajas_texto}
+                Responde de forma clara, estructurada y objetiva usando estas secciones:
+                ### 🏆 Veredicto: ¿Cuál conviene más para {perfil_cliente}?
+                (Elige claramente la Opción A o la Opción B como ganadora para este perfil y explica por qué en 3 líneas, considerando rendimiento y precio en CLP).
 
-🛠️ *Ampliación:* {resultado.capacidad_expansion}
+                ### ⚙️ Duelo Técnico (CPU, GPU y Pantalla)
+                (Compara procesadores, tarjetas gráficas/TGP, tipo de panel, nits y tasa de refresco Hz. Respeta datos reales como 165Hz en líneas gamer Acer actuales o 144Hz en HP Victus).
 
-💡 *En resumen:* {resultado.frase_cierre_cliente}"""
+                ### 🛠️ Ampliación (RAM y SSD) y 🔋 Batería
+                (Compara memoria soldada vs ranuras libres, máximo de RAM, slots M.2 extra y autonomía real en horas).
 
-                st.code(mensaje_whatsapp, language="markdown")
-                    
-            except Exception as e:
-                st.error(f"Ocurrió un error al conectar con la IA: {e}")
+                ### ⚖️ ¿Cuándo elegir la otra opción?
+                (Explica brevemente en qué caso tendría sentido llevarse el equipo que quedó en segundo lugar).
+
+                ### 📲 Resumen corto para WhatsApp
+                (Redacta un mensaje breve, cordial y neutro con los puntos clave de ambos equipos para enviárselo al cliente).
+                """
+
+                try:
+                    resp_comp = client.models.generate_content(
+                        model="gemini-3.5-flash-lite",
+                        contents=prompt_comp,
+                    )
+                    st.divider()
+                    st.markdown(resp_comp.text)
+                except Exception as e:
+                    st.error(f"Ocurrió un error al comparar: {e}")
+
