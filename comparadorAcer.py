@@ -6,38 +6,74 @@ st.set_page_config(page_title="Asistente Ventas Retail Chile", page_icon="💻",
 
 API_KEY = st.secrets["GEMINI_API_KEY"]
 client = genai.Client(api_key=API_KEY)
+ADMIN_PASS = "ripley2026"
 
+import streamlit as st
+from google import genai
+from PIL import Image
+
+st.set_page_config(page_title="Asistente Ventas Retail Chile", page_icon="💻", layout="centered")
+
+API_KEY = st.secrets["GEMINI_API_KEY"]
+ADMIN_PASS = st.secrets.get("ADMIN_PASS", "1234")
+client = genai.Client(api_key=API_KEY)
+
+# Memoria compartida para todos los usuarios conectados a la app
+@st.cache_resource
+def obtener_memoria_stock():
+    return {"imagen": None}
+
+memoria = obtener_memoria_stock()
+
+# ==============================================================================
+# BARRA LATERAL: SOLO PARA EL ADMINISTRADOR (TÚ)
+# ==============================================================================
+with st.sidebar:
+    st.header("🔐 Administración de Stock")
+    clave = st.text_input("Contraseña de encargado:", type="password")
+    
+    if clave == ADMIN_PASS:
+        st.success("Acceso autorizado")
+        archivo_foto = st.file_uploader(
+            "Sube la foto del stock del día:",
+            type=["jpg", "jpeg", "png", "webp"]
+        )
+        if archivo_foto is not None:
+            memoria["imagen"] = Image.open(archivo_foto)
+            st.success("✅ ¡Stock actualizado para toda la tienda!")
+            
+        if memoria["imagen"] is not None:
+            st.image(memoria["imagen"], caption="Stock activo en el sistema", use_container_width=True)
+            if st.button("🗑️ Borrar stock actual"):
+                memoria["imagen"] = None
+                st.rerun()
+    elif clave != "":
+        st.error("Contraseña incorrecta")
+
+# ==============================================================================
+# VISTA PÚBLICA PARA TODOS LOS VENDEDORES DE LA TIENDA
+# ==============================================================================
 st.title("💻 Asistente Neutro de Ventas Retail")
-st.write("Sube una foto del listado de stock de tienda o ingresa el modelo para consultar.")
 
-# ==============================================================================
-# BLOQUE NUEVO: SUBIR FOTO O CAPTURA DEL STOCK DE TIENDA
-# ==============================================================================
-with st.expander("📸 Paso Opcional: Subir foto del listado de stock / códigos SKU", expanded=True):
-    archivo_foto = st.file_uploader(
-        "Toma una foto a la hoja de stock o sube una captura de pantalla:",
-        type=["jpg", "jpeg", "png", "webp"]
-    )
-    imagen_stock = None
-    if archivo_foto is not None:
-        imagen_stock = Image.open(archivo_foto)
-        st.image(imagen_stock, caption="Listado de stock cargado en memoria", use_container_width=True)
+if memoria["imagen"] is not None:
+    st.success("🟢 Stock de tienda cargado y activo (puedes buscar por código SKU).")
+else:
+    st.info("⚪ Modo catálogo general (aún no se ha subido la foto de stock del día).")
 
 tab_ficha, tab_comparador = st.tabs(["📋 Ficha Técnica (Modelo o SKU)", "⚔️ Comparador Neutro"])
-
 # ==============================================================================
-# PESTAÑA 1: FICHA TÉCNICA COMPLETA
+# PESTAÑA 1: FICHA TÉCNICA COMPLETA (LEE EL STOCK EN MEMORIA COMPARTIDA)
 # ==============================================================================
 with tab_ficha:
     st.subheader("🔍 Buscar Equipo por Modelo o Código (SKU)")
-    consulta_equipo = st.text_input("Escribe el código SKU de la foto o el modelo exacto:")
+    consulta_equipo = st.text_input("Escribe el código SKU de tienda o el modelo exacto:")
     precio_tienda = st.number_input("Precio en sala ($ CLP - Opcional):", min_value=0, step=10000, value=0)
 
     if st.button("📋 Buscar Ficha Completa", type="primary", use_container_width=True):
         if not consulta_equipo:
             st.warning("Ingresa un código SKU o nombre de modelo.")
         else:
-            with st.spinner("Leyendo código y generando ficha técnica..."):
+            with st.spinner("Consultando especificaciones en el stock y catálogo..."):
                 prompt_ficha = f"""
                 Eres un especialista técnico neutro de retail tecnológico en Chile (Ripley).
                 El vendedor consulta por: "{consulta_equipo}".
@@ -45,7 +81,7 @@ with tab_ficha:
 
                 INSTRUCCIÓN CRÍTICA DE IDENTIFICACIÓN:
                 - Si se adjuntó una imagen de stock/inventario, busca el código "{consulta_equipo}" DENTRO DE LA IMAGEN y lee exactamente qué marca, modelo y características aparecen en esa fila.
-                - Si no hay imagen o el código no aparece en ella, NO inventes ni adivines un modelo si solo es un número; pide al vendedor que escriba el modelo o suba la foto del stock. Si escribió el nombre del modelo, usa sus especificaciones reales y verificadas.
+                - Si no hay imagen o el código no aparece en ella, NO inventes ni adivines un modelo si solo es un número; pide al vendedor que escriba el nombre del modelo. Si escribió el nombre del modelo, usa sus especificaciones reales y verificadas.
 
                 Entrega la ficha técnica ordenada con estas secciones:
                 ### 💻 Identificación del Equipo
@@ -78,9 +114,10 @@ with tab_ficha:
                 ### 🗣️ Resumen Neutro para el Vendedor
                 - Explica en 3 líneas para qué perfil de cliente es ideal este equipo.
                 """
+
                 contenido_ficha = [prompt_ficha]
-                if imagen_stock is not None:
-                    contenido_ficha.append(imagen_stock)
+                if memoria["imagen"] is not None:
+                    contenido_ficha.append(memoria["imagen"])
 
                 try:
                     respuesta = client.models.generate_content(
@@ -91,13 +128,12 @@ with tab_ficha:
                     st.markdown(respuesta.text)
                 except Exception as e:
                     st.error(f"Error al consultar el equipo: {e}")
-
 # ==============================================================================
-# PESTAÑA 2: COMPARADOR NEUTRO ENTRE DOS EQUIPOS (MODELO O SKU DE LA FOTO)
+# PESTAÑA 2: COMPARADOR NEUTRO (LEE EL STOCK EN MEMORIA COMPARTIDA)
 # ==============================================================================
 with tab_comparador:
     st.subheader("⚔️ Comparador Objetivo de Notebooks")
-    st.write("Ingresa dos modelos o dos códigos SKU que aparezcan en la foto de stock.")
+    st.write("Ingresa dos modelos o dos códigos SKU del stock de tienda para compararlos.")
 
     col1, col2 = st.columns(2)
 
@@ -123,6 +159,7 @@ with tab_comparador:
         "¿Qué perfil tiene el cliente?",
         ("Estudiantes / Uso diario / Oficina", "Gaming / Competitivo", "Diseño Gráfico / Arquitectura / Edición", "Portabilidad / Viajes / Batería")
     )
+
     if st.button("⚖️ Comparar con Criterio Neutro", type="primary", use_container_width=True):
         if not equipo_a or not equipo_b:
             st.warning("Por favor ingresa ambos equipos o códigos SKU para comparar.")
@@ -137,7 +174,7 @@ with tab_comparador:
 
                 INSTRUCCIÓN CRÍTICA DE IDENTIFICACIÓN:
                 - Si se adjuntó una imagen de stock/inventario, busca los códigos de Opción A y Opción B DENTRO DE LA IMAGEN y lee exactamente qué marca, modelo y hardware corresponden a cada fila.
-                - Si no hay imagen y alguno es solo un código numérico que no conoces con certeza, NO inventes un modelo; pide al vendedor que suba la foto del stock o escriba el nombre del equipo.
+                - Si no hay imagen y alguno es solo un código numérico que no conoces con certeza, NO inventes un modelo; pide al vendedor que escriba el nombre del equipo.
 
                 Responde de forma clara, estructurada y objetiva usando estas secciones:
                 ### 🏆 Veredicto: ¿Cuál conviene más para {perfil_cliente}?
@@ -157,8 +194,8 @@ with tab_comparador:
                 """
 
                 contenido_comp = [prompt_comp]
-                if imagen_stock is not None:
-                    contenido_comp.append(imagen_stock)
+                if memoria["imagen"] is not None:
+                    contenido_comp.append(memoria["imagen"])
 
                 try:
                     resp_comp = client.models.generate_content(
@@ -169,5 +206,6 @@ with tab_comparador:
                     st.markdown(resp_comp.text)
                 except Exception as e:
                     st.error(f"Ocurrió un error al comparar: {e}")
+
 
 
