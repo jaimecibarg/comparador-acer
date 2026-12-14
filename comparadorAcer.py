@@ -57,10 +57,10 @@ with st.sidebar:
 # ==============================================================================
 # VISTA PÚBLICA PARA TODOS LOS VENDEDORES DE LA TIENDA
 # ==============================================================================
-st.title("💻 Asistente Neutro de Ventas Retail")
+st.title("💻 Asistente de Ventas Retail")
 
 if imagen_stock is not None:
-    st.success("🟢 Stock de tienda activo 24/7 (puedes buscar por código SKU).")
+    st.success("🟢 Stock de tienda activo (puedes buscar por código SKU).")
 else:
     st.info("⚪ Modo catálogo general (aún no se ha subido el archivo 'stock.jpg' a GitHub).")
 
