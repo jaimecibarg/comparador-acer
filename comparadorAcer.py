@@ -122,7 +122,7 @@ with tab_ficha:
                   * **En Programas Profesionales (Diseño/Ingeniería/Edición):** Nivel de fluidez real (Básico, Fluido, Profesional) y si requiere ampliar RAM para proyectos pesados.
                 - Si no se escribieron juegos/programas específicos, estima el rendimiento general del equipo en los 3 títulos/programas más populares acordes a su gama (ej. Valorant/Fortnite en gamers, o paquete Office/Canva/AutoCAD ligero en oficina).
                 
-                ### 🗣️ Resumen Neutro para el Vendedor
+                ### 🗣️ Resumen para el Vendedor
                 - Explica en 3 líneas para qué perfil de cliente es ideal este equipo.
                 """
 
