@@ -7,6 +7,7 @@ st.set_page_config(page_title="Asistente Ventas Retail Chile", page_icon="💻",
 
 API_KEY = st.secrets["GEMINI_API_KEY"]
 client = genai.Client(api_key=API_KEY)
+ADMIN_PASS = st.secrets.get("ADMIN_PASS", "1234")
 
 
 # Memoria temporal (solo por si subes algo urgente desde el celular)
