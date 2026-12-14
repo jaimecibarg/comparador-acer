@@ -148,7 +148,8 @@ with tab_comparador:
             placeholder="Ej: 2000408299608 o HP Victus 15 i5-13420H RTX 3050",
             height=100
         )
-        precio_a = st.number_input("Precio Opción A ($ CLP):", min_value=0, step=10000, value=749990)
+        precio_a = st.number_input("Precio Opción A ($ CLP - Opcional):", min_value=0, step=10000, value=0)
+
 
     with col2:
         st.markdown("**🟣 Opción B**")
@@ -157,7 +158,8 @@ with tab_comparador:
             placeholder="Ej: Acer Nitro V 15 i5-13420H RTX 4050 16GB 165Hz",
             height=100
         )
-        precio_b = st.number_input("Precio Opción B ($ CLP):", min_value=0, step=10000, value=799990)
+        precio_b = st.number_input("Precio Opción B ($ CLP - Opcional):", min_value=0, step=10000, value=0)
+
 
     perfil_cliente = st.selectbox(
         "¿Qué perfil tiene el cliente?",
@@ -173,8 +175,9 @@ with tab_comparador:
                 Eres un asesor experto y 100% neutro de retail tecnológico en Chile (Ripley).
                 Un vendedor necesita comparar dos equipos para recomendar honestamente la mejor opción a un cliente cuyo perfil es: {perfil_cliente}.
 
-                - Opción A: {equipo_a} (Precio: ${precio_a:,} CLP)
-                - Opción B: {equipo_b} (Precio: ${precio_b:,} CLP)
+                - Opción A: {equipo_a} {f"(Precio: ${precio_a:,} CLP)" if precio_a > 0 else "(Precio no especificado)"}
+                - Opción B: {equipo_b} {f"(Precio: ${precio_b:,} CLP)" if precio_b > 0 else "(Precio no especificado)"}
+
 
                 INSTRUCCIÓN CRÍTICA DE IDENTIFICACIÓN:
                 - Si se adjuntó una imagen de stock/inventario, busca los códigos de Opción A y Opción B DENTRO DE LA IMAGEN y lee exactamente qué marca, modelo y hardware corresponden a cada fila.
