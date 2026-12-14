@@ -134,6 +134,7 @@ with tab_ficha:
                     contenido_ficha.append(imagen_camara)
                 if imagen_stock is not None:
                     contenido_ficha.append(imagen_stock)
+
                 try:
                     respuesta = client.models.generate_content(
                         model="gemini-3.5-flash-lite",
@@ -144,32 +145,40 @@ with tab_ficha:
                 except Exception as e:
                     st.error(f"Error al consultar el equipo: {e}")
 # ==============================================================================
-# PESTAÑA 2: COMPARADOR NEUTRO (LEE EL STOCK FIJO DE GITHUB)
+# PESTAÑA 2: COMPARADOR NEUTRO (CON ESCÁNER DE CÁMARA PARA AMBOS EQUIPOS)
 # ==============================================================================
 with tab_comparador:
     st.subheader("⚔️ Comparador Objetivo de Notebooks")
-    st.write("Ingresa dos modelos o dos códigos SKU del stock de tienda para compararlos.")
+    st.write("Escanea las etiquetas con la cámara o escribe los modelos / códigos SKU.")
 
     col1, col2 = st.columns(2)
 
     with col1:
         st.markdown("**🔵 Opción A**")
+        with st.expander("📷 Escanear etiqueta Opción A"):
+            foto_a = st.camera_input("Apunta a la etiqueta A:", key="cam_a")
         equipo_a = st.text_area(
-            "Modelo o SKU Opción A:",
-            placeholder="Ej: 2000408299608 o HP Victus 15 i5-13420H RTX 3050",
-            height=100
+            "O escribe Modelo / SKU A:",
+            placeholder="Ej: 2000408299608 o HP Victus 15",
+            height=90
         )
         precio_a = st.number_input("Precio Opción A ($ CLP - Opcional):", min_value=0, step=10000, value=0)
 
-
     with col2:
         st.markdown("**🟣 Opción B**")
+        with st.expander("📷 Escanear etiqueta Opción B"):
+            foto_b = st.camera_input("Apunta a la etiqueta B:", key="cam_b")
         equipo_b = st.text_area(
-            "Modelo o SKU Opción B:",
-            placeholder="Ej: Acer Nitro V 15 i5-13420H RTX 4050 16GB 165Hz",
-            height=100
+            "O escribe Modelo / SKU B:",
+            placeholder="Ej: Acer Nitro V 15 RTX 4050",
+            height=90
         )
         precio_b = st.number_input("Precio Opción B ($ CLP - Opcional):", min_value=0, step=10000, value=0)
+
+    perfil_cliente = st.selectbox(
+        "¿Qué perfil tiene el cliente?",
+        ("Estudiantes / Uso diario / Oficina", "Gaming / Competitivo", "Diseño Gráfico / Arquitectura / Edición", "Portabilidad / Viajes / Batería")
+    )
 
 
     perfil_cliente = st.selectbox(
@@ -177,26 +186,29 @@ with tab_comparador:
         ("Estudiantes / Uso diario / Oficina", "Gaming / Competitivo", "Diseño Gráfico / Arquitectura / Edición", "Portabilidad / Viajes / Batería")
     )
 
-    if st.button("⚖️ Comparar con Criterio Neutro", type="primary", use_container_width=True):
-        if not equipo_a or not equipo_b:
-            st.warning("Por favor ingresa ambos equipos o códigos SKU para comparar.")
+       if st.button("⚖️ Comparar con Criterio Neutro", type="primary", use_container_width=True):
+        if (not equipo_a and foto_a is None) or (not equipo_b and foto_b is None):
+            st.warning("Por favor escanea o escribe ambos equipos (Opción A y Opción B) para comparar.")
         else:
-            with st.spinner("Leyendo códigos, hardware y precios..."):
+            with st.spinner("Leyendo etiquetas, cruzando con el stock y comparando..."):
+                img_cam_a = Image.open(foto_a) if foto_a is not None else None
+                img_cam_b = Image.open(foto_b) if foto_b is not None else None
+
                 prompt_comp = f"""
                 Eres un asesor experto y 100% neutro de retail tecnológico en Chile (Ripley).
                 Un vendedor necesita comparar dos equipos para recomendar honestamente la mejor opción a un cliente cuyo perfil es: {perfil_cliente}.
 
-                - Opción A: {equipo_a} {f"(Precio: ${precio_a:,} CLP)" if precio_a > 0 else "(Precio no especificado)"}
-                - Opción B: {equipo_b} {f"(Precio: ${precio_b:,} CLP)" if precio_b > 0 else "(Precio no especificado)"}
-
+                - Texto Opción A (si se escribió): {equipo_a if equipo_a else "Ver foto etiqueta Opción A"} {f"(Precio: ${precio_a:,} CLP)" if precio_a > 0 else "(Precio no especificado)"}
+                - Texto Opción B (si se escribió): {equipo_b if equipo_b else "Ver foto etiqueta Opción B"} {f"(Precio: ${precio_b:,} CLP)" if precio_b > 0 else "(Precio no especificado)"}
 
                 INSTRUCCIÓN CRÍTICA DE IDENTIFICACIÓN:
-                - Si se adjuntó una imagen de stock/inventario, busca los códigos de Opción A y Opción B DENTRO DE LA IMAGEN y lee exactamente qué marca, modelo y hardware corresponden a cada fila.
-                - Si no hay imagen y alguno es solo un código numérico que no conoces con certeza, NO inventes un modelo; pide al vendedor que suba la foto del stock o escriba el nombre del equipo.
+                1. Revisa si se adjuntaron fotos de etiquetas para la Opción A y/o la Opción B, y lee el código SKU (ej. 2000...) o modelo impreso en cada una.
+                2. Si también está adjunta la IMAGEN DEL LISTADO DE STOCK de la tienda, busca los códigos SKU o modelos de ambas opciones dentro de ese listado para confirmar su configuración exacta.
+                3. Si no hay imagen de stock y alguno es solo un código numérico que no conoces con certeza, NO inventes un modelo; pide al vendedor que enfoque mejor la etiqueta o escriba el nombre del equipo.
 
                 Responde de forma clara, estructurada y objetiva usando estas secciones:
                 ### 🏆 Veredicto: ¿Cuál conviene más para {perfil_cliente}?
-                (Elige claramente la Opción A o la Opción B como ganadora para este perfil y explica por qué en 3 líneas, considerando rendimiento y precio en CLP).
+                (Elige claramente la Opción A o la Opción B como ganadora para este perfil y explica por qué en 3 líneas, considerando rendimiento y precio en CLP si fue ingresado).
 
                 ### ⚙️ Duelo Técnico (CPU, GPU y Pantalla)
                 (Compara procesadores, tarjetas gráficas/TGP, tipo de panel, nits y tasa de refresco Hz. Respeta datos reales como 165Hz en líneas gamer Acer actuales o 144Hz en HP Victus).
@@ -212,7 +224,14 @@ with tab_comparador:
                 """
 
                 contenido_comp = [prompt_comp]
+                if img_cam_a is not None:
+                    contenido_comp.append("FOTO DE ETIQUETA OPCIÓN A:")
+                    contenido_comp.append(img_cam_a)
+                if img_cam_b is not None:
+                    contenido_comp.append("FOTO DE ETIQUETA OPCIÓN B:")
+                    contenido_comp.append(img_cam_b)
                 if imagen_stock is not None:
+                    contenido_comp.append("IMAGEN DEL LISTADO DE STOCK DE LA TIENDA:")
                     contenido_comp.append(imagen_stock)
 
                 try:
