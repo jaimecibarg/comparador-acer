@@ -65,31 +65,41 @@ else:
     st.info("⚪ Modo catálogo general (aún no se ha subido el archivo 'stock.jpg' a GitHub).")
 
 tab_ficha, tab_comparador = st.tabs(["📋 Ficha Técnica (Modelo o SKU)", "⚔️ Comparador Neutro"])
+
 # ==============================================================================
-# PESTAÑA 1: FICHA TÉCNICA COMPLETA (LEE EL STOCK FIJO DE GITHUB)
+# PESTAÑA 1: FICHA TÉCNICA COMPLETA (CON ESCÁNER DE CÁMARA + SKU)
 # ==============================================================================
 with tab_ficha:
-    st.subheader("🔍 Buscar Equipo por Modelo o Código (SKU)")
-    consulta_equipo = st.text_input("Escribe el código SKU de tienda o el modelo exacto:")
+    st.subheader("🔍 Buscar Equipo por Cámara, SKU o Modelo")
+    
+    # Nuevo: Escáner con cámara del celular
+    with st.expander("📷 Escanear etiqueta o código SKU con la cámara", expanded=False):
+        foto_etiqueta = st.camera_input("Apunta al código SKU o a la etiqueta de precio del mesón:")
+    
+    consulta_equipo = st.text_input("O escribe el código SKU / modelo manualmente:")
     precio_tienda = st.number_input("Precio en sala ($ CLP - Opcional):", min_value=0, step=10000, value=0)
 
-    if st.button("📋 Buscar Ficha Completa", type="primary", use_container_width=True):
-        if not consulta_equipo:
-            st.warning("Ingresa un código SKU o nombre de modelo.")
+    if st.button("📋 Obtener Ficha Completa", type="primary", use_container_width=True):
+        if not consulta_equipo and foto_etiqueta is None:
+            st.warning("Escanea una etiqueta con la cámara o escribe un código/modelo.")
         else:
-            with st.spinner("Consultando especificaciones en el stock y catálogo..."):
+            with st.spinner("Leyendo etiqueta, cruzando con el stock y armando ficha..."):
+                imagen_camara = Image.open(foto_etiqueta) if foto_etiqueta is not None else None
+                
                 prompt_ficha = f"""
                 Eres un especialista técnico neutro de retail tecnológico en Chile (Ripley).
-                El vendedor consulta por: "{consulta_equipo}".
+                El vendedor solicita la ficha técnica completa de un notebook.
+                Texto ingresado manualmente (si hay): "{consulta_equipo}".
                 {f"Precio referencia en tienda: ${precio_tienda:,} CLP." if precio_tienda > 0 else ""}
 
                 INSTRUCCIÓN CRÍTICA DE IDENTIFICACIÓN:
-                - Si se adjuntó una imagen de stock/inventario, busca el código "{consulta_equipo}" DENTRO DE LA IMAGEN y lee exactamente qué marca, modelo y características aparecen en esa fila.
-                - Si no hay imagen o el código no aparece en ella, NO inventes ni adivines un modelo si solo es un número; pide al vendedor que escriba el nombre del modelo. Si escribió el nombre del modelo, usa sus especificaciones reales y verificadas.
+                1. Si se adjuntó una FOTO DE ETIQUETA / CÓDIGO DE BARRAS tomada con la cámara, lee primero el código SKU (ej. 2000...) o el modelo que aparece impreso en esa etiqueta.
+                2. Luego, si también está adjunta la IMAGEN DEL LISTADO DE STOCK de la tienda, busca ese código SKU o modelo dentro del listado de stock para confirmar su configuración exacta.
+                3. Si no hay imagen de stock o el código no aparece, usa el modelo leído de la etiqueta o escrito por el vendedor. NO inventes un equipo si solo ves números sin coincidencia; pide al vendedor enfocar mejor la etiqueta o escribir el modelo.
 
                 Entrega la ficha técnica ordenada con estas secciones:
                 ### 💻 Identificación del Equipo
-                - **Marca y Modelo exacto:**
+                - **Código SKU / Modelo exacto:**
                 - **Año del modelo / Lanzamiento:**
                 - **Peso aproximado:**
 
@@ -118,6 +128,12 @@ with tab_ficha:
                 ### 🗣️ Resumen Neutro para el Vendedor
                 - Explica en 3 líneas para qué perfil de cliente es ideal este equipo.
                 """
+
+                contenido_ficha = [prompt_ficha]
+                if imagen_camara is not None:
+                    contenido_ficha.append(imagen_camara)
+                if imagen_stock is not None:
+                    contenido_ficha.append(imagen_stock)
 
                 contenido_ficha = [prompt_ficha]
                 if imagen_stock is not None:
