@@ -65,6 +65,10 @@ with tab_ficha:
     
     consulta_equipo = st.text_input("O escribe el código SKU / modelo manualmente:")
     precio_tienda = st.number_input("Precio en sala ($ CLP - Opcional):", min_value=0, step=10000, value=0)
+    uso_especifico = st.text_input(
+        "🎮 Juegos o programas que busca correr el cliente (Opcional):",
+        placeholder="Ej: Fortnite, Valorant, GTA V, AutoCAD, Revit, Adobe Premiere..."
+    )
 
     if st.button("📋 Obtener Ficha Completa", type="primary", use_container_width=True):
         if not consulta_equipo and foto_etiqueta is None:
@@ -112,6 +116,12 @@ with tab_ficha:
                 - **Duración real estimada:** (Horas en uso oficina/estudio vs uso exigente)
                 - **Cargador / Carga máxima:** (Potencia en Watts del cargador incluido)
 
+                ### 🎮 Simulador de Juegos y Programas (Rendimiento Real)
+                - Si el vendedor escribió juegos o programas en "{uso_especifico}", evalúa cada uno indicando:
+                  * **En Juegos:** FPS aproximados en resolución 1080p y qué calidad gráfica usar (Baja, Media, Alta o Ultra), aclarando si aprovecha los Hz de la pantalla del equipo.
+                  * **En Programas Profesionales (Diseño/Ingeniería/Edición):** Nivel de fluidez real (Básico, Fluido, Profesional) y si requiere ampliar RAM para proyectos pesados.
+                - Si no se escribieron juegos/programas específicos, estima el rendimiento general del equipo en los 3 títulos/programas más populares acordes a su gama (ej. Valorant/Fortnite en gamers, o paquete Office/Canva/AutoCAD ligero en oficina).
+                
                 ### 🗣️ Resumen Neutro para el Vendedor
                 - Explica en 3 líneas para qué perfil de cliente es ideal este equipo.
                 """
