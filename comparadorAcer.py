@@ -134,11 +134,6 @@ with tab_ficha:
                     contenido_ficha.append(imagen_camara)
                 if imagen_stock is not None:
                     contenido_ficha.append(imagen_stock)
-
-                contenido_ficha = [prompt_ficha]
-                if imagen_stock is not None:
-                    contenido_ficha.append(imagen_stock)
-
                 try:
                     respuesta = client.models.generate_content(
                         model="gemini-3.5-flash-lite",
