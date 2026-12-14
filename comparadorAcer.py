@@ -1,3 +1,4 @@
+import os
 import streamlit as st
 from google import genai
 from PIL import Image
@@ -8,22 +9,23 @@ API_KEY = st.secrets["GEMINI_API_KEY"]
 client = genai.Client(api_key=API_KEY)
 
 
-import streamlit as st
-from google import genai
-from PIL import Image
-
-st.set_page_config(page_title="Asistente Ventas Retail Chile", page_icon="💻", layout="centered")
-
-API_KEY = st.secrets["GEMINI_API_KEY"]
-ADMIN_PASS = st.secrets.get("ADMIN_PASS", "1234")
-client = genai.Client(api_key=API_KEY)
-
-# Memoria compartida para todos los usuarios conectados a la app
+# Memoria temporal (solo por si subes algo urgente desde el celular)
 @st.cache_resource
-def obtener_memoria_stock():
+def obtener_memoria_temporal():
     return {"imagen": None}
 
-memoria = obtener_memoria_stock()
+memoria = obtener_memoria_temporal()
+
+# Función que busca primero la foto fija en GitHub, y si no hay, revisa la temporal
+def obtener_stock_activo():
+    for nombre in ["stock.jpg", "stock.jpeg", "stock.png", "stock.webp"]:
+        if os.path.exists(nombre):
+            return Image.open(nombre), f"Archivo fijo en repositorio ({nombre})"
+    if memoria["imagen"] is not None:
+        return memoria["imagen"], "Foto temporal en memoria"
+    return None, None
+
+imagen_stock, origen_stock = obtener_stock_activo()
 
 # ==============================================================================
 # BARRA LATERAL: SOLO PARA EL ADMINISTRADOR (TÚ)
@@ -34,17 +36,18 @@ with st.sidebar:
     
     if clave == ADMIN_PASS:
         st.success("Acceso autorizado")
+        st.caption("Nota: Si subiste 'stock.jpg' a GitHub, ese archivo tiene prioridad permanente.")
         archivo_foto = st.file_uploader(
-            "Sube la foto del stock del día:",
+            "Subir foto temporal del día (opcional):",
             type=["jpg", "jpeg", "png", "webp"]
         )
         if archivo_foto is not None:
             memoria["imagen"] = Image.open(archivo_foto)
-            st.success("✅ ¡Stock actualizado para toda la tienda!")
+            st.rerun()
             
-        if memoria["imagen"] is not None:
-            st.image(memoria["imagen"], caption="Stock activo en el sistema", use_container_width=True)
-            if st.button("🗑️ Borrar stock actual"):
+        if imagen_stock is not None:
+            st.image(imagen_stock, caption=f"Activo: {origen_stock}", use_container_width=True)
+            if memoria["imagen"] is not None and st.button("🗑️ Borrar foto temporal"):
                 memoria["imagen"] = None
                 st.rerun()
     elif clave != "":
@@ -55,14 +58,14 @@ with st.sidebar:
 # ==============================================================================
 st.title("💻 Asistente Neutro de Ventas Retail")
 
-if memoria["imagen"] is not None:
-    st.success("🟢 Stock de tienda cargado y activo (puedes buscar por código SKU).")
+if imagen_stock is not None:
+    st.success("🟢 Stock de tienda activo 24/7 (puedes buscar por código SKU).")
 else:
-    st.info("⚪ Modo catálogo general (aún no se ha subido la foto de stock del día).")
+    st.info("⚪ Modo catálogo general (aún no se ha subido el archivo 'stock.jpg' a GitHub).")
 
 tab_ficha, tab_comparador = st.tabs(["📋 Ficha Técnica (Modelo o SKU)", "⚔️ Comparador Neutro"])
 # ==============================================================================
-# PESTAÑA 1: FICHA TÉCNICA COMPLETA (LEE EL STOCK EN MEMORIA COMPARTIDA)
+# PESTAÑA 1: FICHA TÉCNICA COMPLETA (LEE EL STOCK FIJO DE GITHUB)
 # ==============================================================================
 with tab_ficha:
     st.subheader("🔍 Buscar Equipo por Modelo o Código (SKU)")
@@ -116,8 +119,8 @@ with tab_ficha:
                 """
 
                 contenido_ficha = [prompt_ficha]
-                if memoria["imagen"] is not None:
-                    contenido_ficha.append(memoria["imagen"])
+                if imagen_stock is not None:
+                    contenido_ficha.append(imagen_stock)
 
                 try:
                     respuesta = client.models.generate_content(
@@ -129,7 +132,7 @@ with tab_ficha:
                 except Exception as e:
                     st.error(f"Error al consultar el equipo: {e}")
 # ==============================================================================
-# PESTAÑA 2: COMPARADOR NEUTRO (LEE EL STOCK EN MEMORIA COMPARTIDA)
+# PESTAÑA 2: COMPARADOR NEUTRO (LEE EL STOCK FIJO DE GITHUB)
 # ==============================================================================
 with tab_comparador:
     st.subheader("⚔️ Comparador Objetivo de Notebooks")
@@ -174,7 +177,7 @@ with tab_comparador:
 
                 INSTRUCCIÓN CRÍTICA DE IDENTIFICACIÓN:
                 - Si se adjuntó una imagen de stock/inventario, busca los códigos de Opción A y Opción B DENTRO DE LA IMAGEN y lee exactamente qué marca, modelo y hardware corresponden a cada fila.
-                - Si no hay imagen y alguno es solo un código numérico que no conoces con certeza, NO inventes un modelo; pide al vendedor que escriba el nombre del equipo.
+                - Si no hay imagen y alguno es solo un código numérico que no conoces con certeza, NO inventes un modelo; pide al vendedor que suba la foto del stock o escriba el nombre del equipo.
 
                 Responde de forma clara, estructurada y objetiva usando estas secciones:
                 ### 🏆 Veredicto: ¿Cuál conviene más para {perfil_cliente}?
@@ -194,8 +197,8 @@ with tab_comparador:
                 """
 
                 contenido_comp = [prompt_comp]
-                if memoria["imagen"] is not None:
-                    contenido_comp.append(memoria["imagen"])
+                if imagen_stock is not None:
+                    contenido_comp.append(imagen_stock)
 
                 try:
                     resp_comp = client.models.generate_content(
@@ -206,6 +209,8 @@ with tab_comparador:
                     st.markdown(resp_comp.text)
                 except Exception as e:
                     st.error(f"Ocurrió un error al comparar: {e}")
+
+
 
 
 
