@@ -188,7 +188,7 @@ with tab_comparador:
     if st.button("⚖️ Comparar con Criterio Neutro", type="primary", use_container_width=True):
         if (not equipo_a and foto_a is None) or (not equipo_b and foto_b is None):
             st.warning("Por favor escanea o escribe ambos equipos (Opción A y Opción B) para comparar.")
-    else:
+     else:
          with st.spinner("Leyendo etiquetas, cruzando con el stock y comparando..."):
          img_cam_a = Image.open(foto_a) if foto_a is not None else None
          img_cam_b = Image.open(foto_b) if foto_b is not None else None
