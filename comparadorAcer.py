@@ -10,14 +10,12 @@ client = genai.Client(api_key=API_KEY)
 ADMIN_PASS = st.secrets.get("ADMIN_PASS", "1234")
 
 
-# Memoria temporal (solo por si subes algo urgente desde el celular)
 @st.cache_resource
 def obtener_memoria_temporal():
     return {"imagen": None}
 
 memoria = obtener_memoria_temporal()
 
-# Función que busca primero la foto fija en GitHub, y si no hay, revisa la temporal
 def obtener_stock_activo():
     for nombre in ["stock.jpg", "stock.jpeg", "stock.png", "stock.webp"]:
         if os.path.exists(nombre):
@@ -28,9 +26,6 @@ def obtener_stock_activo():
 
 imagen_stock, origen_stock = obtener_stock_activo()
 
-# ==============================================================================
-# BARRA LATERAL: SOLO PARA EL ADMINISTRADOR (TÚ)
-# ==============================================================================
 with st.sidebar:
     st.header("🔐 Administración de Stock")
     clave = st.text_input("Contraseña de encargado:", type="password")
@@ -54,27 +49,19 @@ with st.sidebar:
     elif clave != "":
         st.error("Contraseña incorrecta")
 
-# ==============================================================================
-# VISTA PÚBLICA PARA TODOS LOS VENDEDORES DE LA TIENDA
-# ==============================================================================
-st.title("💻 Asistente de Ventas Retail")
+st.title("💻 Asistente Neutro de Ventas Retail")
 
 if imagen_stock is not None:
-    st.success("🟢 Stock de tienda activo (puedes buscar por código SKU).")
+    st.success("🟢 Stock de tienda activo 24/7 (puedes buscar por código SKU).")
 else:
     st.info("⚪ Modo catálogo general (aún no se ha subido el archivo 'stock.jpg' a GitHub).")
 
 tab_ficha, tab_comparador = st.tabs(["📋 Ficha Técnica (Modelo o SKU)", "⚔️ Comparador Neutro"])
-
-# ==============================================================================
-# PESTAÑA 1: FICHA TÉCNICA COMPLETA (CON ESCÁNER DE CÁMARA + SKU)
-# ==============================================================================
 with tab_ficha:
     st.subheader("🔍 Buscar Equipo por Cámara, SKU o Modelo")
     
-    # Nuevo: Escáner con cámara del celular
     with st.expander("📷 Escanear etiqueta o código SKU con la cámara", expanded=False):
-        foto_etiqueta = st.camera_input("Apunta al código SKU o a la etiqueta de precio del mesón:")
+        foto_etiqueta = st.camera_input("Apunta al código SKU o a la etiqueta de precio del mesón:", key="cam_ficha")
     
     consulta_equipo = st.text_input("O escribe el código SKU / modelo manualmente:")
     precio_tienda = st.number_input("Precio en sala ($ CLP - Opcional):", min_value=0, step=10000, value=0)
@@ -144,9 +131,6 @@ with tab_ficha:
                     st.markdown(respuesta.text)
                 except Exception as e:
                     st.error(f"Error al consultar el equipo: {e}")
-# ==============================================================================
-# PESTAÑA 2: COMPARADOR NEUTRO (CON ESCÁNER DE CÁMARA PARA AMBOS EQUIPOS)
-# ==============================================================================
 with tab_comparador:
     st.subheader("⚔️ Comparador Objetivo de Notebooks")
     st.write("Escanea las etiquetas con la cámara o escribe los modelos / códigos SKU.")
@@ -180,18 +164,13 @@ with tab_comparador:
         ("Estudiantes / Uso diario / Oficina", "Gaming / Competitivo", "Diseño Gráfico / Arquitectura / Edición", "Portabilidad / Viajes / Batería")
     )
 
-
-    perfil_cliente = st.selectbox(
-        "¿Qué perfil tiene el cliente?",
-        ("Estudiantes / Uso diario / Oficina", "Gaming / Competitivo", "Diseño Gráfico / Arquitectura / Edición", "Portabilidad / Viajes / Batería")
-    )
     if st.button("⚖️ Comparar con Criterio Neutro", type="primary", use_container_width=True):
         if (not equipo_a and foto_a is None) or (not equipo_b and foto_b is None):
             st.warning("Por favor escanea o escribe ambos equipos (Opción A y Opción B) para comparar.")
-     else:
-         with st.spinner("Leyendo etiquetas, cruzando con el stock y comparando..."):
-         img_cam_a = Image.open(foto_a) if foto_a is not None else None
-         img_cam_b = Image.open(foto_b) if foto_b is not None else None
+        else:
+            with st.spinner("Leyendo etiquetas, cruzando con el stock y comparando..."):
+                img_cam_a = Image.open(foto_a) if foto_a is not None else None
+                img_cam_b = Image.open(foto_b) if foto_b is not None else None
 
                 prompt_comp = f"""
                 Eres un asesor experto y 100% neutro de retail tecnológico en Chile (Ripley).
