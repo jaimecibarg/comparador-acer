@@ -2,6 +2,9 @@ import os
 import streamlit as st
 from google import genai
 from PIL import Image
+from datetime import datetime, timedelta
+from fpdf import FPDF
+
 
 st.set_page_config(page_title="Asistente Ventas Retail Chile", page_icon="💻", layout="centered")
 
@@ -56,7 +59,12 @@ if imagen_stock is not None:
 else:
     st.info("⚪ Modo catálogo general (aún no se ha subido el archivo 'stock.jpg' a GitHub).")
 
-tab_ficha, tab_comparador = st.tabs(["📋 Ficha Técnica (Modelo o SKU)", "⚔️ Comparador Neutro"])
+    tab_ficha, tab_comparador, tab_cotizacion = st.tabs([
+        "📋 Ficha Técnica", 
+        "⚔️ Comparador", 
+        "📄 Cotización PDF"
+    ])
+
 with tab_ficha:
     st.subheader("🔍 Buscar Equipo por Cámara, SKU o Modelo")
     
@@ -232,6 +240,244 @@ with tab_comparador:
                 except Exception as e:
                     st.error(f"Ocurrió un error al comparar: {e}")
 
+# ==============================================================================
+# PESTAÑA 3: GENERADOR DE COTIZACIÓN PDF (FORMATO RIPLEY VALDIVIA + RUT)
+# ==============================================================================
+def crear_pdf_cotizacion(cliente, fecha_str, valida_str, items, vendedor):
+    pdf = FPDF(orientation="P", unit="mm", format="Letter")
+    pdf.set_auto_page_break(auto=False)
+    pdf.add_page()
+    
+    # Encabezado Izquierdo: Comercial Eccsa S.A.
+    pdf.set_font("Helvetica", "", 15)
+    pdf.set_xy(15, 15)
+    pdf.cell(100, 7, "Comercial Eccsa S.A.", ln=1)
+    pdf.set_font("Helvetica", "", 9.5)
+    pdf.set_x(15)
+    pdf.cell(100, 4.8, "Arauco #561, Valdivia, Región de Los Ríos", ln=1)
+    pdf.set_x(15)
+    pdf.cell(100, 4.8, "RUT: 83.382.700-6", ln=1)
+    pdf.set_x(15)
+    pdf.cell(100, 4.8, "Fono: 63-2-362300", ln=1)
+
+    # Logo Superior Derecho (usa logo_top.png si existe en GitHub, o dibuja el cuadro)
+    if os.path.exists("logo_top.png"):
+        pdf.image("logo_top.png", x=142, y=14, w=58)
+    else:
+        pdf.set_fill_color(45, 45, 45)
+        pdf.rect(142, 15, 58, 14, style="F")
+        pdf.set_text_color(255, 255, 255)
+        pdf.set_font("Helvetica", "B", 14)
+        pdf.set_xy(142, 18)
+        pdf.cell(58, 8, "R I P L E Y . c o m", align="C")
+        pdf.set_text_color(0, 0, 0)
+
+    # Bloque Cliente (Izquierda) + RUT agregado
+    pdf.set_font("Helvetica", "B", 10)
+    pdf.set_xy(15, 45)
+    pdf.cell(115, 5, "Cliente", border="B", ln=1)
+    
+    pdf.set_font("Helvetica", "", 9.5)
+    datos_cliente = [
+        ("Nombre:", cliente["nombre"]),
+        ("RUT:", cliente["rut"]),
+        ("Email:", cliente["email"]),
+        ("Dirección:", cliente["direccion"]),
+        ("Ciudad:", cliente["ciudad"]),
+        ("Fono:", cliente["fono"]),
+    ]
+    y_cli = 51
+    for etiqueta, valor in datos_cliente:
+        pdf.set_xy(15, y_cli)
+        pdf.cell(22, 4.8, etiqueta)
+        pdf.cell(93, 4.8, valor)
+        y_cli += 4.8
+
+    # Línea divisoria vertical y Bloque Cotización (Derecha)
+    pdf.line(135, 38, 135, 81)
+    pdf.set_font("Helvetica", "", 17)
+    pdf.set_xy(138, 38)
+    pdf.cell(62, 8, "Cotización", border="B", ln=1)
+    
+    pdf.set_font("Helvetica", "", 9.5)
+    pdf.set_xy(138, 48)
+    pdf.cell(24, 5, "Fecha:")
+    pdf.cell(38, 5, fecha_str, ln=1)
+    pdf.set_xy(138, 53.5)
+    pdf.cell(24, 5, "Válida hasta:")
+    pdf.cell(38, 5, valida_str, ln=1)
+
+    # Tabla de Productos (15 filas exactas)
+    y_tabla = 86
+    anchos = [28, 92, 13, 26, 26]
+    headers = ["Código", "Descripción", "Cant.", "Precio", "Total"]
+    
+    pdf.set_font("Helvetica", "B", 9.5)
+    pdf.set_xy(15, y_tabla)
+    for w, h in zip(anchos, headers):
+        pdf.cell(w, 6.5, h, border=1, align="C")
+    
+    pdf.set_font("Helvetica", "", 9)
+    total_general = 0
+    for i in range(15):
+        y_fila = y_tabla + 6.5 + (i * 6.2)
+        pdf.set_xy(15, y_fila)
+        if i < len(items):
+            it = items[i]
+            subtotal = it["cant"] * it["precio"]
+            total_general += subtotal
+            pdf.cell(anchos[0], 6.2, str(it["codigo"]), border=1, align="C")
+            pdf.cell(anchos[1], 6.2, str(it["desc"])[:52], border=1, align="L")
+            pdf.cell(anchos[2], 6.2, str(it["cant"]), border=1, align="C")
+            pdf.cell(anchos[3], 6.2, f"${it['precio']:,}".replace(",", "."), border=1, align="R")
+            pdf.cell(anchos[4], 6.2, f"${subtotal:,}".replace(",", "."), border=1, align="R")
+        else:
+            for w in anchos:
+                pdf.cell(w, 6.2, "", border=1)
+
+    # Fila TOTAL y nota IVA
+    y_total = y_tabla + 6.5 + (15 * 6.2)
+    pdf.set_xy(15 + anchos[0] + anchos[1] + anchos[2], y_total)
+    pdf.set_font("Helvetica", "B", 9.5)
+    pdf.cell(anchos[3], 6.5, "TOTAL:", border=1, align="C")
+    pdf.cell(anchos[4], 6.5, f"${total_general:,}".replace(",", "."), border=1, align="R")
+    
+    pdf.set_xy(15, y_total + 7.5)
+    pdf.set_font("Helvetica", "B", 9.5)
+    pdf.cell(185, 5, "Precios incluyen IVA.", align="R")
+
+    # Recuadro NOTA
+    y_nota = y_total + 16
+    pdf.set_xy(15, y_nota)
+    pdf.set_font("Helvetica", "", 9.5)
+    pdf.cell(18, 6, "NOTA:")
+    pdf.rect(35, y_nota, 165, 13)
+    pdf.set_xy(37, y_nota + 1.5)
+    pdf.set_font("Helvetica", "", 8.5)
+    pdf.multi_cell(161, 4.5, "Precios normales sin descuento con tarjeta ripley, débito ripley o chek. Productos sujetos a stock.")
+
+    # Pie: Atendido por + Sello inferior derecho
+    y_pie = y_nota + 24
+    pdf.set_xy(15, y_pie)
+    pdf.set_font("Helvetica", "", 9.5)
+    pdf.cell(23, 5, "Atendido por:")
+    pdf.cell(75, 5, vendedor, border="B")
+
+    if os.path.exists("logo_bottom.png"):
+        pdf.image("logo_bottom.png", x=145, y=y_pie - 4, w=55)
+    else:
+        pdf.set_font("Helvetica", "B", 10)
+        pdf.set_xy(135, y_pie - 1)
+        pdf.cell(42, 5, "lo tenemos todo +", align="R")
+        pdf.set_font("Helvetica", "B", 20)
+        pdf.set_xy(178, y_pie - 3)
+        pdf.cell(20, 8, "R", align="C")
+        pdf.set_font("Helvetica", "B", 8)
+        pdf.set_xy(178, y_pie + 4)
+        pdf.cell(20, 4, ".com", align="C")
+
+    return bytes(pdf.output())
+with tab_cotizacion:
+    st.subheader("📄 Generador de Cotización Ripley Valdivia")
+    st.write("Completa los datos del cliente (incluye RUT) y agrega los productos para descargar el PDF.")
+
+    # Inicializamos la lista de productos de la cotización en sesión
+    if "items_cotizacion" not in st.session_state:
+        st.session_state["items_cotizacion"] = []
+
+    # 1. Datos del Cliente y Vendedor
+    st.markdown("#### 👤 Datos del Cliente")
+    c_cli1, c_cli2 = st.columns(2)
+    with c_cli1:
+        cli_nombre = st.text_input("Nombre completo:", placeholder="Ej: Juan Pérez González")
+        cli_rut = st.text_input("RUT del cliente:", placeholder="Ej: 15.123.456-7")
+        cli_email = st.text_input("Email:", placeholder="cliente@correo.cl")
+    with c_cli2:
+        cli_direccion = st.text_input("Dirección:", placeholder="Ej: Picarte 1234")
+        cli_ciudad = st.text_input("Ciudad:", value="Valdivia")
+        cli_fono = st.text_input("Teléfono:", placeholder="Ej: +56 9 8765 4321")
+
+    c_fec1, c_fec2, c_vend = st.columns(3)
+    with c_fec1:
+        fecha_hoy = st.text_input("Fecha:", value=datetime.now().strftime("%d/%m/%Y"))
+    with c_fec2:
+        fecha_valida = st.text_input("Válida hasta:", value=(datetime.now() + timedelta(days=3)).strftime("%d/%m/%Y"))
+    with c_vend:
+        nombre_vendedor = st.text_input("Atendido por:", placeholder="Tu nombre")
+
+    st.divider()
+
+    # 2. Agregar Productos a la Cotización
+    st.markdown("#### 🛒 Agregar Productos a la Tabla")
+    c_p1, c_p2 = st.columns([1, 2])
+    with c_p1:
+        prod_codigo = st.text_input("Código SKU:", placeholder="Ej: 2000408299608")
+    with c_p2:
+        prod_desc = st.text_input("Descripción del equipo / accesorio:", placeholder="Ej: Notebook Acer Nitro V 15 Core i5 RTX 4050")
+
+    c_p3, c_p4, c_p5 = st.columns([1, 1, 1])
+    with c_p3:
+        prod_cant = st.number_input("Cantidad:", min_value=1, step=1, value=1)
+    with c_p4:
+        prod_precio = st.number_input("Precio Unitario ($ CLP):", min_value=0, step=10000, value=0)
+    with c_p5:
+        st.write("")
+        st.write("")
+        if st.button("➕ Agregar Fila", use_container_width=True):
+            if prod_desc:
+                st.session_state["items_cotizacion"].append({
+                    "codigo": prod_codigo,
+                    "desc": prod_desc,
+                    "cant": prod_cant,
+                    "precio": prod_precio
+                })
+                st.rerun()
+            else:
+                st.warning("Escribe al menos la descripción del producto.")
+
+    # Mostrar productos agregados y botón para limpiar
+    if st.session_state["items_cotizacion"]:
+        st.markdown("**Productos en esta cotización:**")
+        total_previo = 0
+        for idx, item in enumerate(st.session_state["items_cotizacion"]):
+            sub = item["cant"] * item["precio"]
+            total_previo += sub
+            st.write(f"**{idx+1}.** `[{item['codigo']}]` {item['desc']} — **{item['cant']} x ${item['precio']:,}** = **${sub:,}**")
+        st.info(f"**TOTAL COTIZACIÓN: ${total_previo:,} CLP**")
+
+        if st.button("🗑️ Limpiar lista de productos"):
+            st.session_state["items_cotizacion"] = []
+            st.rerun()
+
+    st.divider()
+
+    # 3. Generar y Descargar el PDF
+    datos_cli_dict = {
+        "nombre": cli_nombre,
+        "rut": cli_rut,
+        "email": cli_email,
+        "direccion": cli_direccion,
+        "ciudad": cli_ciudad,
+        "fono": cli_fono
+    }
+
+    pdf_bytes = crear_pdf_cotizacion(
+        datos_cli_dict,
+        fecha_hoy,
+        fecha_valida,
+        st.session_state["items_cotizacion"],
+        nombre_vendedor
+    )
+
+    nombre_archivo_pdf = f"Cotizacion_Ripley_{cli_nombre.replace(' ', '_') or 'Cliente'}.pdf"
+    st.download_button(
+        label="⬇️ Descargar Cotización en PDF",
+        data=pdf_bytes,
+        file_name=nombre_archivo_pdf,
+        mime="application/pdf",
+        type="primary",
+        use_container_width=True
+    )
 
 
 
