@@ -410,7 +410,6 @@ with tab_cotizacion:
     # 2. Agregar Productos a la Cotización (CON AUTOCOMPLETADO BIDIRECCIONAL)
     st.markdown("#### 🛒 Agregar Productos a la Tabla")
     
-    # Aplicamos los valores pendientes ANTES de dibujar los cuadros de texto
     if "temp_sku" in st.session_state:
         st.session_state["cot_sku"] = st.session_state.pop("temp_sku")
     if "temp_desc" in st.session_state:
@@ -427,7 +426,6 @@ with tab_cotizacion:
     with c_p2:
         prod_desc = st.text_input("Descripción del equipo / accesorio:", key="cot_desc", placeholder="Ej: Notebook Acer Nitro V 15")
 
-    # Botón para cruzar SKU <-> Descripción usando la foto de stock
     if st.button("🔍 Autocompletar SKU o Descripción desde el Stock", use_container_width=True):
         if imagen_stock is None:
             st.warning("⚠️ No hay ninguna foto de stock cargada en el sistema para buscar.")
@@ -460,7 +458,6 @@ with tab_cotizacion:
                         st.warning("No se encontró ese código o modelo en la foto de stock actual.")
                     else:
                         sku_hallado, desc_hallada = texto_auto.split("|", 1)
-                        # Guardamos en variables temporales para aplicarlas antes de redibujar
                         st.session_state["temp_sku"] = sku_hallado.strip()
                         st.session_state["temp_desc"] = desc_hallada.strip()
                         st.rerun()
@@ -483,13 +480,59 @@ with tab_cotizacion:
                     "cant": prod_cant,
                     "precio": prod_precio
                 })
-                # Limpiamos usando variables temporales antes de redibujar
                 st.session_state["temp_sku"] = ""
                 st.session_state["temp_desc"] = ""
                 st.rerun()
             else:
                 st.warning("Escribe o autocompleta al menos la descripción del producto.")
+    
+    # Mostrar productos agregados y botón para limpiar
+    if st.session_state.get("items_cotizacion"):
+        st.success(f"✅ {len(st.session_state['items_cotizacion'])} producto(s) agregado(s) a la cotización:")
+        total_previo = 0
+        for idx, item in enumerate(st.session_state["items_cotizacion"]):
+            sub = item["cant"] * item["precio"]
+            total_previo += sub
+            st.write(f"**{idx+1}.** `[{item['codigo']}]` {item['desc']} — **{item['cant']} x ${item['precio']:,}** = **${sub:,}**")
+        st.info(f"**TOTAL COTIZACIÓN: ${total_previo:,} CLP**")
 
+        if st.button("🗑️ Limpiar lista de productos"):
+            st.session_state["items_cotizacion"] = []
+            st.rerun()
+    else:
+        st.caption("ℹ️ Aún no hay productos agregados en la tabla.")
+
+    st.divider()
+
+    # 3. Generar y Descargar el PDF
+    datos_cli_dict = {
+        "nombre": cli_nombre,
+        "rut": cli_rut,
+        "email": cli_email,
+        "direccion": cli_direccion,
+        "ciudad": cli_ciudad,
+        "fono": cli_fono
+    }
+
+    pdf_bytes = crear_pdf_cotizacion(
+        datos_cli_dict,
+        fecha_hoy,
+        fecha_valida,
+        st.session_state["items_cotizacion"],
+        nombre_vendedor
+    )
+
+    nombre_archivo_pdf = f"Cotizacion_Ripley_{cli_nombre.replace(' ', '_') or 'Cliente'}.pdf"
+    st.download_button(
+        label="⬇️ Descargar Cotización en PDF",
+        data=pdf_bytes,
+        file_name=nombre_archivo_pdf,
+        mime="application/pdf",
+        type="primary",
+        use_container_width=True
+    )
+
+           
 
 
 
