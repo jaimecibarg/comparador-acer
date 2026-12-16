@@ -149,7 +149,6 @@ with tab_ficha:
                     st.markdown(respuesta.text)
                 except Exception as e:
                     st.error(f"Error al consultar el equipo: {e}")
-
 with tab_comparador:
     st.subheader("⚔️ Comparador Objetivo de Notebooks")
     st.write("Escanea las etiquetas con la cámara o escribe los modelos / códigos SKU.")
@@ -402,7 +401,7 @@ with tab_cotizacion:
     with c_fec1:
         fecha_hoy = st.text_input("Fecha:", value=datetime.now().strftime("%d/%m/%Y"))
     with c_fec2:
-        fecha_valida = st.text_input("Válida hasta:", value=(datetime.now() + timedelta(days=3)).strftime("%d/%m/%Y"))
+        fecha_valida = st.text_input("Válida hasta:", value=(datetime.now() + timedelta(days=1)).strftime("%d/%m/%Y"))
     with c_vend:
         nombre_vendedor = st.text_input("Atendido por:", placeholder="Tu nombre")
 
@@ -502,6 +501,9 @@ with tab_cotizacion:
         st.caption("ℹ️ Aún no hay productos agregados en la tabla.")
 
     st.divider()
+
+    if st.button("🔄 Confirmar Datos y Preparar PDF", use_container_width=True):
+        st.success("✅ Datos del cliente, productos y vendedor sincronizados en el PDF.")
 
     datos_cli_dict = {
         "nombre": cli_nombre,
