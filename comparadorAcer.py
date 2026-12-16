@@ -407,10 +407,15 @@ with tab_cotizacion:
 
     st.divider()
 
-       # 2. Agregar Productos a la Cotización (CON AUTOCOMPLETADO BIDIRECCIONAL)
+    # 2. Agregar Productos a la Cotización (CON AUTOCOMPLETADO BIDIRECCIONAL)
     st.markdown("#### 🛒 Agregar Productos a la Tabla")
     
-    # Inicializamos variables de sesión para permitir el rellenado automático
+    # Aplicamos los valores pendientes ANTES de dibujar los cuadros de texto
+    if "temp_sku" in st.session_state:
+        st.session_state["cot_sku"] = st.session_state.pop("temp_sku")
+    if "temp_desc" in st.session_state:
+        st.session_state["cot_desc"] = st.session_state.pop("temp_desc")
+
     if "cot_sku" not in st.session_state:
         st.session_state["cot_sku"] = ""
     if "cot_desc" not in st.session_state:
@@ -422,7 +427,7 @@ with tab_cotizacion:
     with c_p2:
         prod_desc = st.text_input("Descripción del equipo / accesorio:", key="cot_desc", placeholder="Ej: Notebook Acer Nitro V 15")
 
-    # Nuevo botón para cruzar SKU <-> Descripción usando la foto de stock
+    # Botón para cruzar SKU <-> Descripción usando la foto de stock
     if st.button("🔍 Autocompletar SKU o Descripción desde el Stock", use_container_width=True):
         if imagen_stock is None:
             st.warning("⚠️ No hay ninguna foto de stock cargada en el sistema para buscar.")
@@ -455,8 +460,9 @@ with tab_cotizacion:
                         st.warning("No se encontró ese código o modelo en la foto de stock actual.")
                     else:
                         sku_hallado, desc_hallada = texto_auto.split("|", 1)
-                        st.session_state["cot_sku"] = sku_hallado.strip()
-                        st.session_state["cot_desc"] = desc_hallada.strip()
+                        # Guardamos en variables temporales para aplicarlas antes de redibujar
+                        st.session_state["temp_sku"] = sku_hallado.strip()
+                        st.session_state["temp_desc"] = desc_hallada.strip()
                         st.rerun()
                 except Exception as e:
                     st.error(f"Error al buscar en el stock: {e}")
@@ -477,12 +483,13 @@ with tab_cotizacion:
                     "cant": prod_cant,
                     "precio": prod_precio
                 })
-                # Limpiamos los campos para el siguiente producto
-                st.session_state["cot_sku"] = ""
-                st.session_state["cot_desc"] = ""
+                # Limpiamos usando variables temporales antes de redibujar
+                st.session_state["temp_sku"] = ""
+                st.session_state["temp_desc"] = ""
                 st.rerun()
             else:
                 st.warning("Escribe o autocompleta al menos la descripción del producto.")
+
 
 
 
