@@ -86,7 +86,7 @@ with tab_ficha:
                 imagen_camara = Image.open(foto_etiqueta) if foto_etiqueta is not None else None
                 
                 prompt_ficha = f"""
-                Eres un especialista técnico de retail tecnológico en Chile (Ripley).
+                Eres un especialista técnico neutro de retail tecnológico en Chile (Ripley).
                 El vendedor solicita la ficha técnica completa de un notebook.
                 Texto ingresado manualmente (si hay): "{consulta_equipo}".
                 {f"Precio referencia en tienda: ${precio_tienda:,} CLP." if precio_tienda > 0 else ""}
@@ -129,8 +129,8 @@ with tab_ficha:
                   * **En Juegos:** FPS aproximados en resolución 1080p y qué calidad gráfica usar (Baja, Media, Alta o Ultra), aclarando si aprovecha los Hz de la pantalla del equipo.
                   * **En Programas Profesionales (Diseño/Ingeniería/Edición):** Nivel de fluidez real (Básico, Fluido, Profesional) y si requiere ampliar RAM para proyectos pesados.
                 - Si no se escribieron juegos/programas específicos, estima el rendimiento general del equipo en los 3 títulos/programas más populares acordes a su gama (ej. Valorant/Fortnite en gamers, o paquete Office/Canva/AutoCAD ligero en oficina).
-                
-                ### 🗣️ Resumen para el Vendedor
+
+                ### 🗣️ Resumen Neutro para el Vendedor
                 - Explica en 3 líneas para qué perfil de cliente es ideal este equipo.
                 """
 
@@ -149,6 +149,7 @@ with tab_ficha:
                     st.markdown(respuesta.text)
                 except Exception as e:
                     st.error(f"Error al consultar el equipo: {e}")
+
 with tab_comparador:
     st.subheader("⚔️ Comparador Objetivo de Notebooks")
     st.write("Escanea las etiquetas con la cámara o escribe los modelos / códigos SKU.")
@@ -239,28 +240,33 @@ with tab_comparador:
                     st.markdown(resp_comp.text)
                 except Exception as e:
                     st.error(f"Ocurrió un error al comparar: {e}")
+def formatear_rut_chileno(rut_raw):
+    limpio = "".join(c for c in str(rut_raw).upper() if c.isdigit() or c == "K")
+    if len(limpio) < 2:
+        return limpio
+    cuerpo, dv = limpio[:-1], limpio[-1]
+    cuerpo_puntos = f"{int(cuerpo):,}".replace(",", ".") if cuerpo.isdigit() else cuerpo
+    return f"{cuerpo_puntos}-{dv}"
 
-# ==============================================================================
-# PESTAÑA 3: GENERADOR DE COTIZACIÓN PDF (FORMATO RIPLEY VALDIVIA + RUT)
-# ==============================================================================
+def limpiar_txt(texto):
+    return str(texto).encode("latin-1", "replace").decode("latin-1")
+
 def crear_pdf_cotizacion(cliente, fecha_str, valida_str, items, vendedor):
     pdf = FPDF(orientation="P", unit="mm", format="Letter")
     pdf.set_auto_page_break(auto=False)
     pdf.add_page()
     
-    # Encabezado Izquierdo: Comercial Eccsa S.A.
     pdf.set_font("Helvetica", "", 15)
     pdf.set_xy(15, 15)
     pdf.cell(100, 7, "Comercial Eccsa S.A.", ln=1)
     pdf.set_font("Helvetica", "", 9.5)
     pdf.set_x(15)
-    pdf.cell(100, 4.8, "Arauco #561, Valdivia, Región de Los Ríos", ln=1)
+    pdf.cell(100, 4.8, limpiar_txt("Arauco #561, Valdivia, Región de Los Ríos"), ln=1)
     pdf.set_x(15)
     pdf.cell(100, 4.8, "RUT: 83.382.700-6", ln=1)
     pdf.set_x(15)
     pdf.cell(100, 4.8, "Fono: 63-2-362300", ln=1)
 
-    # Logo Superior Derecho (usa logo_top.png si existe en GitHub, o dibuja el cuadro)
     if os.path.exists("logo_top.png"):
         pdf.image("logo_top.png", x=142, y=14, w=58)
     else:
@@ -272,7 +278,6 @@ def crear_pdf_cotizacion(cliente, fecha_str, valida_str, items, vendedor):
         pdf.cell(58, 8, "R I P L E Y . c o m", align="C")
         pdf.set_text_color(0, 0, 0)
 
-    # Bloque Cliente (Izquierda) + RUT agregado
     pdf.set_font("Helvetica", "B", 10)
     pdf.set_xy(15, 45)
     pdf.cell(115, 5, "Cliente", border="B", ln=1)
@@ -289,25 +294,23 @@ def crear_pdf_cotizacion(cliente, fecha_str, valida_str, items, vendedor):
     y_cli = 51
     for etiqueta, valor in datos_cliente:
         pdf.set_xy(15, y_cli)
-        pdf.cell(22, 4.8, etiqueta)
-        pdf.cell(93, 4.8, valor)
+        pdf.cell(22, 4.8, limpiar_txt(etiqueta))
+        pdf.cell(93, 4.8, limpiar_txt(valor))
         y_cli += 4.8
 
-    # Línea divisoria vertical y Bloque Cotización (Derecha)
     pdf.line(135, 38, 135, 81)
     pdf.set_font("Helvetica", "", 17)
     pdf.set_xy(138, 38)
-    pdf.cell(62, 8, "Cotización", border="B", ln=1)
+    pdf.cell(62, 8, limpiar_txt("Cotización"), border="B", ln=1)
     
     pdf.set_font("Helvetica", "", 9.5)
     pdf.set_xy(138, 48)
     pdf.cell(24, 5, "Fecha:")
-    pdf.cell(38, 5, fecha_str, ln=1)
+    pdf.cell(38, 5, limpiar_txt(fecha_str), ln=1)
     pdf.set_xy(138, 53.5)
-    pdf.cell(24, 5, "Válida hasta:")
-    pdf.cell(38, 5, valida_str, ln=1)
+    pdf.cell(24, 5, limpiar_txt("Válida hasta:"))
+    pdf.cell(38, 5, limpiar_txt(valida_str), ln=1)
 
-    # Tabla de Productos (15 filas exactas)
     y_tabla = 86
     anchos = [28, 92, 13, 26, 26]
     headers = ["Código", "Descripción", "Cant.", "Precio", "Total"]
@@ -315,27 +318,26 @@ def crear_pdf_cotizacion(cliente, fecha_str, valida_str, items, vendedor):
     pdf.set_font("Helvetica", "B", 9.5)
     pdf.set_xy(15, y_tabla)
     for w, h in zip(anchos, headers):
-        pdf.cell(w, 6.5, h, border=1, align="C")
+        pdf.cell(w, 6.5, limpiar_txt(h), border=1, align="C")
     
-    pdf.set_font("Helvetica", "", 9)
+    pdf.set_font("Helvetica", "", 8.5)
     total_general = 0
     for i in range(15):
         y_fila = y_tabla + 6.5 + (i * 6.2)
         pdf.set_xy(15, y_fila)
         if i < len(items):
             it = items[i]
-            subtotal = it["cant"] * it["precio"]
+            subtotal = int(it["cant"]) * int(it["precio"])
             total_general += subtotal
-            pdf.cell(anchos[0], 6.2, str(it["codigo"]), border=1, align="C")
-            pdf.cell(anchos[1], 6.2, str(it["desc"])[:52], border=1, align="L")
+            pdf.cell(anchos[0], 6.2, limpiar_txt(it["codigo"]), border=1, align="C")
+            pdf.cell(anchos[1], 6.2, limpiar_txt(it["desc"])[:54], border=1, align="L")
             pdf.cell(anchos[2], 6.2, str(it["cant"]), border=1, align="C")
-            pdf.cell(anchos[3], 6.2, f"${it['precio']:,}".replace(",", "."), border=1, align="R")
+            pdf.cell(anchos[3], 6.2, f"${int(it['precio']):,}".replace(",", "."), border=1, align="R")
             pdf.cell(anchos[4], 6.2, f"${subtotal:,}".replace(",", "."), border=1, align="R")
         else:
             for w in anchos:
                 pdf.cell(w, 6.2, "", border=1)
 
-    # Fila TOTAL y nota IVA
     y_total = y_tabla + 6.5 + (15 * 6.2)
     pdf.set_xy(15 + anchos[0] + anchos[1] + anchos[2], y_total)
     pdf.set_font("Helvetica", "B", 9.5)
@@ -346,7 +348,6 @@ def crear_pdf_cotizacion(cliente, fecha_str, valida_str, items, vendedor):
     pdf.set_font("Helvetica", "B", 9.5)
     pdf.cell(185, 5, "Precios incluyen IVA.", align="R")
 
-    # Recuadro NOTA
     y_nota = y_total + 16
     pdf.set_xy(15, y_nota)
     pdf.set_font("Helvetica", "", 9.5)
@@ -354,14 +355,13 @@ def crear_pdf_cotizacion(cliente, fecha_str, valida_str, items, vendedor):
     pdf.rect(35, y_nota, 165, 13)
     pdf.set_xy(37, y_nota + 1.5)
     pdf.set_font("Helvetica", "", 8.5)
-    pdf.multi_cell(161, 4.5, "Precios normales sin descuento con tarjeta ripley, débito ripley o chek. Productos sujetos a stock.")
+    pdf.multi_cell(161, 4.5, limpiar_txt("Precios normales sin descuento con tarjeta ripley, débito ripley o chek. Productos sujetos a stock."))
 
-    # Pie: Atendido por + Sello inferior derecho
     y_pie = y_nota + 24
     pdf.set_xy(15, y_pie)
     pdf.set_font("Helvetica", "", 9.5)
     pdf.cell(23, 5, "Atendido por:")
-    pdf.cell(75, 5, vendedor, border="B")
+    pdf.cell(75, 5, limpiar_txt(vendedor), border="B")
 
     if os.path.exists("logo_bottom.png"):
         pdf.image("logo_bottom.png", x=145, y=y_pie - 4, w=55)
@@ -379,18 +379,19 @@ def crear_pdf_cotizacion(cliente, fecha_str, valida_str, items, vendedor):
     return bytes(pdf.output())
 with tab_cotizacion:
     st.subheader("📄 Generador de Cotización Ripley Valdivia")
-    st.write("Completa los datos del cliente (incluye RUT) y agrega los productos para descargar el PDF.")
+    st.write("Completa los datos del cliente y agrega los productos para descargar el PDF.")
 
-    # Inicializamos la lista de productos de la cotización en sesión
     if "items_cotizacion" not in st.session_state:
         st.session_state["items_cotizacion"] = []
 
-    # 1. Datos del Cliente y Vendedor
     st.markdown("#### 👤 Datos del Cliente")
     c_cli1, c_cli2 = st.columns(2)
     with c_cli1:
         cli_nombre = st.text_input("Nombre completo:", placeholder="Ej: Juan Pérez González")
-        cli_rut = st.text_input("RUT del cliente:", placeholder="Ej: 15.123.456-7")
+        cli_rut_raw = st.text_input("RUT del cliente (sin puntos ni guion):", placeholder="Ej: 16123456k")
+        cli_rut = formatear_rut_chileno(cli_rut_raw)
+        if cli_rut:
+            st.caption(f"RUT formateado: **{cli_rut}**")
         cli_email = st.text_input("Email:", placeholder="cliente@correo.cl")
     with c_cli2:
         cli_direccion = st.text_input("Dirección:", placeholder="Ej: Picarte 1234")
@@ -407,7 +408,6 @@ with tab_cotizacion:
 
     st.divider()
 
-    # 2. Agregar Productos a la Cotización (CON AUTOCOMPLETADO BIDIRECCIONAL)
     st.markdown("#### 🛒 Agregar Productos a la Tabla")
     
     if "temp_sku" in st.session_state:
@@ -485,8 +485,7 @@ with tab_cotizacion:
                 st.rerun()
             else:
                 st.warning("Escribe o autocompleta al menos la descripción del producto.")
-    
-    # Mostrar productos agregados y botón para limpiar
+
     if st.session_state.get("items_cotizacion"):
         st.success(f"✅ {len(st.session_state['items_cotizacion'])} producto(s) agregado(s) a la cotización:")
         total_previo = 0
@@ -504,7 +503,6 @@ with tab_cotizacion:
 
     st.divider()
 
-    # 3. Generar y Descargar el PDF
     datos_cli_dict = {
         "nombre": cli_nombre,
         "rut": cli_rut,
@@ -514,11 +512,20 @@ with tab_cotizacion:
         "fono": cli_fono
     }
 
+    items_para_pdf = list(st.session_state["items_cotizacion"])
+    if not items_para_pdf and prod_desc:
+        items_para_pdf.append({
+            "codigo": prod_codigo,
+            "desc": prod_desc,
+            "cant": prod_cant,
+            "precio": prod_precio
+        })
+
     pdf_bytes = crear_pdf_cotizacion(
         datos_cli_dict,
         fecha_hoy,
         fecha_valida,
-        st.session_state["items_cotizacion"],
+        items_para_pdf,
         nombre_vendedor
     )
 
@@ -532,7 +539,6 @@ with tab_cotizacion:
         use_container_width=True
     )
 
-           
 
 
 
