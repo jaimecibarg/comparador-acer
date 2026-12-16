@@ -302,13 +302,13 @@ def crear_pdf_cotizacion(cliente, fecha_str, valida_str, items, vendedor):
     pdf.set_xy(138, 38)
     pdf.cell(62, 8, limpiar_txt("Cotización"), border="B", ln=1)
     
-    pdf.set_font("Helvetica", "", 9.5)
+    pdf.set_font("Helvetica", "", 9)
     pdf.set_xy(138, 48)
-    pdf.cell(24, 5, "Fecha:")
-    pdf.cell(38, 5, limpiar_txt(fecha_str), ln=1)
+    pdf.cell(21, 5, "Fecha:")
+    pdf.cell(43, 5, limpiar_txt(fecha_str), ln=1)
     pdf.set_xy(138, 53.5)
-    pdf.cell(24, 5, limpiar_txt("Válida hasta:"))
-    pdf.cell(38, 5, limpiar_txt(valida_str), ln=1)
+    pdf.cell(21, 5, limpiar_txt("Válida hasta:"))
+    pdf.cell(43, 5, limpiar_txt(valida_str), ln=1)
 
     y_tabla = 86
     anchos = [28, 92, 13, 26, 26]
@@ -382,28 +382,46 @@ with tab_cotizacion:
 
     if "items_cotizacion" not in st.session_state:
         st.session_state["items_cotizacion"] = []
+    if "datos_guardados" not in st.session_state:
+        st.session_state["datos_guardados"] = {
+            "nombre": "", "rut": "", "email": "", "direccion": "", "ciudad": "Valdivia", "fono": "", "vendedor": ""
+        }
 
-    st.markdown("#### 👤 Datos del Cliente")
-    c_cli1, c_cli2 = st.columns(2)
-    with c_cli1:
-        cli_nombre = st.text_input("Nombre completo:", placeholder="Ej: Juan Pérez González")
-        cli_rut_raw = st.text_input("RUT del cliente (sin puntos ni guion):", placeholder="Ej: 16123456k")
-        cli_rut = formatear_rut_chileno(cli_rut_raw)
-        if cli_rut:
-            st.caption(f"RUT formateado: **{cli_rut}**")
-        cli_email = st.text_input("Email:", placeholder="cliente@correo.cl")
-    with c_cli2:
-        cli_direccion = st.text_input("Dirección:", placeholder="Ej: Picarte 1234")
-        cli_ciudad = st.text_input("Ciudad:", value="Valdivia")
-        cli_fono = st.text_input("Teléfono:", placeholder="Ej: +56 9 8765 4321")
+    from zoneinfo import ZoneInfo
+    hoy_str = datetime.now(ZoneInfo("America/Santiago")).strftime("%d/%m/%Y")
 
-    c_fec1, c_fec2, c_vend = st.columns(3)
-    with c_fec1:
-        fecha_hoy = st.text_input("Fecha:", value=datetime.now().strftime("%d/%m/%Y"))
-    with c_fec2:
-        fecha_valida = st.text_input("Válida hasta:", value=(datetime.now() + timedelta(days=1)).strftime("%d/%m/%Y"))
-    with c_vend:
-        nombre_vendedor = st.text_input("Atendido por:", placeholder="Tu nombre")
+    with st.form("form_datos_cliente"):
+        st.markdown("#### 👤 Datos del Cliente y Vendedor")
+        c_cli1, c_cli2 = st.columns(2)
+        with c_cli1:
+            cli_nombre = st.text_input("Nombre completo:", value=st.session_state["datos_guardados"]["nombre"], placeholder="Ej: Juan Pérez González")
+            cli_rut_raw = st.text_input("RUT del cliente (sin puntos ni guion):", value=st.session_state["datos_guardados"]["rut"], placeholder="Ej: 16123456k")
+            cli_email = st.text_input("Email:", value=st.session_state["datos_guardados"]["email"], placeholder="cliente@correo.cl")
+        with c_cli2:
+            cli_direccion = st.text_input("Dirección:", value=st.session_state["datos_guardados"]["direccion"], placeholder="Ej: Picarte 1234")
+            cli_ciudad = st.text_input("Ciudad:", value=st.session_state["datos_guardados"]["ciudad"])
+            cli_fono = st.text_input("Teléfono:", value=st.session_state["datos_guardados"]["fono"], placeholder="Ej: +56 9 8765 4321")
+
+        c_fec1, c_fec2, c_vend = st.columns(3)
+        with c_fec1:
+            fecha_hoy = st.text_input("Fecha:", value=hoy_str)
+        with c_fec2:
+            fecha_valida = st.text_input("Válida hasta:", value="Cotización válida por 1 día")
+        with c_vend:
+            nombre_vendedor = st.text_input("Atendido por:", value=st.session_state["datos_guardados"]["vendedor"], placeholder="Tu nombre")
+
+        if st.form_submit_button("💾 Guardar Datos del Cliente y Vendedor", use_container_width=True):
+            rut_formateado = formatear_rut_chileno(cli_rut_raw)
+            st.session_state["datos_guardados"] = {
+                "nombre": cli_nombre,
+                "rut": rut_formateado,
+                "email": cli_email,
+                "direccion": cli_direccion,
+                "ciudad": cli_ciudad,
+                "fono": cli_fono,
+                "vendedor": nombre_vendedor
+            }
+            st.success(f"✅ Datos guardados (RUT: {rut_formateado} | Atendido por: {nombre_vendedor})")
 
     st.divider()
 
@@ -502,17 +520,16 @@ with tab_cotizacion:
 
     st.divider()
 
-    if st.button("🔄 Confirmar Datos y Preparar PDF", use_container_width=True):
-        st.success("✅ Datos del cliente, productos y vendedor sincronizados en el PDF.")
-
+    datos_guardados = st.session_state["datos_guardados"]
     datos_cli_dict = {
-        "nombre": cli_nombre,
-        "rut": cli_rut,
-        "email": cli_email,
-        "direccion": cli_direccion,
-        "ciudad": cli_ciudad,
-        "fono": cli_fono
+        "nombre": datos_guardados["nombre"] or cli_nombre,
+        "rut": datos_guardados["rut"] or formatear_rut_chileno(cli_rut_raw),
+        "email": datos_guardados["email"] or cli_email,
+        "direccion": datos_guardados["direccion"] or cli_direccion,
+        "ciudad": datos_guardados["ciudad"] or cli_ciudad,
+        "fono": datos_guardados["fono"] or cli_fono
     }
+    vendedor_final = datos_guardados["vendedor"] or nombre_vendedor
 
     items_para_pdf = list(st.session_state["items_cotizacion"])
     if not items_para_pdf and prod_desc:
@@ -528,10 +545,10 @@ with tab_cotizacion:
         fecha_hoy,
         fecha_valida,
         items_para_pdf,
-        nombre_vendedor
+        vendedor_final
     )
 
-    nombre_archivo_pdf = f"Cotizacion_Ripley_{cli_nombre.replace(' ', '_') or 'Cliente'}.pdf"
+    nombre_archivo_pdf = f"Cotizacion_Ripley_{datos_cli_dict['nombre'].replace(' ', '_') or 'Cliente'}.pdf"
     st.download_button(
         label="⬇️ Descargar Cotización en PDF",
         data=pdf_bytes,
@@ -540,6 +557,7 @@ with tab_cotizacion:
         type="primary",
         use_container_width=True
     )
+
 
 
 
