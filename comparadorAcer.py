@@ -407,13 +407,59 @@ with tab_cotizacion:
 
     st.divider()
 
-    # 2. Agregar Productos a la Cotización
+       # 2. Agregar Productos a la Cotización (CON AUTOCOMPLETADO BIDIRECCIONAL)
     st.markdown("#### 🛒 Agregar Productos a la Tabla")
+    
+    # Inicializamos variables de sesión para permitir el rellenado automático
+    if "cot_sku" not in st.session_state:
+        st.session_state["cot_sku"] = ""
+    if "cot_desc" not in st.session_state:
+        st.session_state["cot_desc"] = ""
+
     c_p1, c_p2 = st.columns([1, 2])
     with c_p1:
-        prod_codigo = st.text_input("Código SKU:", placeholder="Ej: 2000408299608")
+        prod_codigo = st.text_input("Código SKU:", key="cot_sku", placeholder="Ej: 2000408299608")
     with c_p2:
-        prod_desc = st.text_input("Descripción del equipo / accesorio:", placeholder="Ej: Notebook Acer Nitro V 15 Core i5 RTX 4050")
+        prod_desc = st.text_input("Descripción del equipo / accesorio:", key="cot_desc", placeholder="Ej: Notebook Acer Nitro V 15")
+
+    # Nuevo botón para cruzar SKU <-> Descripción usando la foto de stock
+    if st.button("🔍 Autocompletar SKU o Descripción desde el Stock", use_container_width=True):
+        if imagen_stock is None:
+            st.warning("⚠️ No hay ninguna foto de stock cargada en el sistema para buscar.")
+        elif not prod_codigo and not prod_desc:
+            st.warning("Escribe primero el Código SKU o el nombre del modelo para buscar su par.")
+        else:
+            with st.spinner("Buscando coincidencia exacta en el listado de stock..."):
+                prompt_auto = f"""
+                Analiza la imagen del listado de stock de la tienda Ripley.
+                El vendedor ingresó:
+                - Código SKU: "{prod_codigo}"
+                - Descripción/Modelo: "{prod_desc}"
+
+                Busca la fila que coincida con el dato ingresado y extrae ambos valores exactos tal como figuran en la hoja de stock (o el nombre comercial limpio).
+                Responde ÚNICAMENTE con una sola línea usando este formato exacto separado por una barra vertical (|):
+                CODIGO_SKU | DESCRIPCION_DEL_EQUIPO
+
+                Ejemplo de respuesta:
+                2000408299608 | NB HP VICTUS 15-FA2014LA CI5 16GB 512GB RTX3050
+
+                Si no encuentras el producto en la imagen, responde exactamente: NO_ENCONTRADO
+                """
+                try:
+                    resp_auto = client.models.generate_content(
+                        model="gemini-3.5-flash-lite",
+                        contents=[prompt_auto, imagen_stock],
+                    )
+                    texto_auto = resp_auto.text.strip()
+                    if "NO_ENCONTRADO" in texto_auto or "|" not in texto_auto:
+                        st.warning("No se encontró ese código o modelo en la foto de stock actual.")
+                    else:
+                        sku_hallado, desc_hallada = texto_auto.split("|", 1)
+                        st.session_state["cot_sku"] = sku_hallado.strip()
+                        st.session_state["cot_desc"] = desc_hallada.strip()
+                        st.rerun()
+                except Exception as e:
+                    st.error(f"Error al buscar en el stock: {e}")
 
     c_p3, c_p4, c_p5 = st.columns([1, 1, 1])
     with c_p3:
@@ -431,54 +477,12 @@ with tab_cotizacion:
                     "cant": prod_cant,
                     "precio": prod_precio
                 })
+                # Limpiamos los campos para el siguiente producto
+                st.session_state["cot_sku"] = ""
+                st.session_state["cot_desc"] = ""
                 st.rerun()
             else:
-                st.warning("Escribe al menos la descripción del producto.")
-
-    # Mostrar productos agregados y botón para limpiar
-    if st.session_state["items_cotizacion"]:
-        st.markdown("**Productos en esta cotización:**")
-        total_previo = 0
-        for idx, item in enumerate(st.session_state["items_cotizacion"]):
-            sub = item["cant"] * item["precio"]
-            total_previo += sub
-            st.write(f"**{idx+1}.** `[{item['codigo']}]` {item['desc']} — **{item['cant']} x ${item['precio']:,}** = **${sub:,}**")
-        st.info(f"**TOTAL COTIZACIÓN: ${total_previo:,} CLP**")
-
-        if st.button("🗑️ Limpiar lista de productos"):
-            st.session_state["items_cotizacion"] = []
-            st.rerun()
-
-    st.divider()
-
-    # 3. Generar y Descargar el PDF
-    datos_cli_dict = {
-        "nombre": cli_nombre,
-        "rut": cli_rut,
-        "email": cli_email,
-        "direccion": cli_direccion,
-        "ciudad": cli_ciudad,
-        "fono": cli_fono
-    }
-
-    pdf_bytes = crear_pdf_cotizacion(
-        datos_cli_dict,
-        fecha_hoy,
-        fecha_valida,
-        st.session_state["items_cotizacion"],
-        nombre_vendedor
-    )
-
-    nombre_archivo_pdf = f"Cotizacion_Ripley_{cli_nombre.replace(' ', '_') or 'Cliente'}.pdf"
-    st.download_button(
-        label="⬇️ Descargar Cotización en PDF",
-        data=pdf_bytes,
-        file_name=nombre_archivo_pdf,
-        mime="application/pdf",
-        type="primary",
-        use_container_width=True
-    )
-
+                st.warning("Escribe o autocompleta al menos la descripción del producto.")
 
 
 
