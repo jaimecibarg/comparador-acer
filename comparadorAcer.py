@@ -52,7 +52,7 @@ with st.sidebar:
     elif clave != "":
         st.error("Contraseña incorrecta")
 
-st.title("💻 Asistente Neutro de Ventas Retail")
+st.title("💻 Asistente de Ventas Retail")
 
 if imagen_stock is not None:
     st.success("🟢 Stock de tienda activo (puedes buscar por código SKU).")
@@ -86,7 +86,7 @@ with tab_ficha:
                 imagen_camara = Image.open(foto_etiqueta) if foto_etiqueta is not None else None
                 
                 prompt_ficha = f"""
-                Eres un especialista técnico neutro de retail tecnológico en Chile (Ripley).
+                Eres un especialista técnico de retail tecnológico en Chile (Ripley).
                 El vendedor solicita la ficha técnica completa de un notebook.
                 Texto ingresado manualmente (si hay): "{consulta_equipo}".
                 {f"Precio referencia en tienda: ${precio_tienda:,} CLP." if precio_tienda > 0 else ""}
