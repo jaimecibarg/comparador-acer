@@ -59,11 +59,11 @@ if imagen_stock is not None:
 else:
     st.info("⚪ Modo catálogo general (aún no se ha subido el archivo 'stock.jpg' a GitHub).")
 
-    tab_ficha, tab_comparador, tab_cotizacion = st.tabs([
-        "📋 Ficha Técnica", 
-        "⚔️ Comparador", 
-        "📄 Cotización PDF"
-    ])
+tab_ficha, tab_comparador, tab_cotizacion = st.tabs([
+    "📋 Ficha Técnica", 
+    "⚔️ Comparador", 
+    "📄 Cotización PDF"
+])
 
 with tab_ficha:
     st.subheader("🔍 Buscar Equipo por Cámara, SKU o Modelo")
